@@ -31,6 +31,13 @@ ACTION_META = {
     "EXCHANGE": {"label": "Trocar (Embaixador)", "claim": "embaixador", "blockers": [], "target": False},
 }
 
+BOT_PROFILES = [
+    {"name": "Barão Valério", "profile": "strategist"},
+    {"name": "Lady Beatriz", "profile": "bluffer"},
+    {"name": "Conde Marcos", "profile": "strategist"},
+    {"name": "Duquesa Sofia", "profile": "bluffer"},
+]
+
 
 def normalize_key(name):
     s = os.path.splitext(name)[0].lower().strip()
@@ -95,23 +102,54 @@ class CoupGame:
             return None
         return self.players[self.turn_idx % len(self.players)]
 
-    def add_player(self, name, is_bot=False):
+    def add_player(self, name, is_bot=False, profile=None):
         with self.lock:
             if self.phase != "LOBBY":
                 return None, "Partida já está em andamento."
             if len(self.players) >= MAX_PLAYERS:
                 return None, f"Limite máximo de {MAX_PLAYERS} jogadores."
-            clean_name = (name or "Jogador").strip()[:16]
+            if is_bot and not profile:
+                used = {p["name"] for p in self.players}
+                pick = next((b for b in BOT_PROFILES if b["name"] not in used), BOT_PROFILES[0])
+                name = pick["name"]
+                profile = pick["profile"]
+            clean_name = (name or "Jogador").strip()[:18]
             pid = str(uuid.uuid4())[:8]
             self.players.append({
                 "id": pid,
                 "name": clean_name,
                 "is_bot": is_bot,
+                "profile": profile,
                 "coins": 2,
                 "cards": [],
                 "alive": True,
             })
             self.log(f"{clean_name} entrou na mesa.")
+            return pid, None
+
+    def start_solo(self, human_name, existing_pid=None):
+        with self.lock:
+            if self.phase != "LOBBY":
+                return None, "Partida já está em andamento. Reinicie a mesa no Log."
+            humans = [p for p in self.players if not p["is_bot"]]
+            if len(humans) > 1:
+                return None, "Há outros jogadores humanos no Lobby."
+            # Limpa bots antigos para garantir os 2 perfis corretos
+            self.players = [p for p in self.players if not p["is_bot"]]
+            if humans:
+                pid = humans[0]["id"]
+                if human_name and human_name.strip():
+                    humans[0]["name"] = human_name.strip()[:18]
+            else:
+                pid, err = self.add_player(human_name or "Você", is_bot=False)
+                if err:
+                    return None, err
+
+            self.add_player("Barão Valério", is_bot=True, profile="strategist")
+            self.add_player("Lady Beatriz", is_bot=True, profile="bluffer")
+            ok, err = self.start_game()
+            if not ok:
+                return None, err
             return pid, None
 
     def remove_player(self, pid):
@@ -168,7 +206,7 @@ class CoupGame:
             self.logs = []
             self.log(f"Jogo iniciado ({n} jogadores, 15 cartas na Corte).")
             self.log(f"Vez de {self.current_player()['name']}.")
-            self.bot_next_act = time.time() + 1.2
+            self.bot_next_act = time.time() + 1.0
             return True, None
 
     def _check_winner(self):
@@ -193,7 +231,7 @@ class CoupGame:
                 break
         self.phase = "TURN_ACTION"
         self.log(f"Vez de {self.current_player()['name']}.")
-        self.bot_next_act = time.time() + 1.2
+        self.bot_next_act = time.time() + 1.0
 
     def _trigger_lose_influence(self, target_id, after_ctx):
         target = self.get_player(target_id)
@@ -206,7 +244,7 @@ class CoupGame:
         else:
             self.lose_ctx = {"player_id": target_id, "after": after_ctx}
             self.phase = "CHOOSE_LOSE_CARD"
-            self.bot_next_act = time.time() + 0.9
+            self.bot_next_act = time.time() + 0.8
 
     def _apply_lose_card(self, target, card_idx, after_ctx):
         card = target["cards"][card_idx]
@@ -231,7 +269,7 @@ class CoupGame:
             if meta["blockers"] and target and target["alive"]:
                 self.phase = "BLOCK_WINDOW"
                 self.passed = set()
-                self.bot_next_act = time.time() + 1.0
+                self.bot_next_act = time.time() + 0.8
             else:
                 self._resolve_action()
         elif kind == "AFTER_FAILED_BLOCK_CHALLENGE":
@@ -273,7 +311,7 @@ class CoupGame:
             self.exchange_pool = hidden + drawn
             self.phase = "AMBASSADOR_EXCHANGE"
             self.log(f"🃏 {actor['name']} comprou {len(drawn)} carta(s) (Embaixador).")
-            self.bot_next_act = time.time() + 1.0
+            self.bot_next_act = time.time() + 0.9
 
     def _swap_proven_card(self, player, claimed_char):
         for c in player["cards"]:
@@ -335,7 +373,7 @@ class CoupGame:
 
             target_txt = f" em {target['name']}" if target else ""
             self.log(f"📢 {actor['name']} declarou {meta['label']}{target_txt}.")
-            self.bot_next_act = time.time() + 1.0
+            self.bot_next_act = time.time() + 0.8
             return True, None
 
     def pass_reaction(self, pid):
@@ -350,6 +388,8 @@ class CoupGame:
                 others = {x["id"] for x in self.alive_players() if x["id"] != self.pending["actor"]}
                 if others.issubset(self.passed):
                     self._resolve_action()
+                else:
+                    self.bot_next_act = time.time() + 0.65
                 return True, None
             elif self.phase == "BLOCK_WINDOW":
                 if pid != self.pending["target"]:
@@ -364,6 +404,8 @@ class CoupGame:
                 if others.issubset(self.passed):
                     self.log(f"🛡️ Bloqueio de {self.get_player(self.pending['blocker'])['name']} aceito.")
                     self._advance_turn()
+                else:
+                    self.bot_next_act = time.time() + 0.65
                 return True, None
             return False, "Nenhuma reação pendente."
 
@@ -389,7 +431,7 @@ class CoupGame:
             self.passed = {pid}
             self.phase = "BLOCK_REACTION_WINDOW"
             self.log(f"🛡️ {p['name']} bloqueou com {CHAR_NAMES[claimed_char]}!")
-            self.bot_next_act = time.time() + 1.0
+            self.bot_next_act = time.time() + 0.8
             return True, None
 
     def challenge(self, pid):
@@ -474,6 +516,11 @@ class CoupGame:
             self._advance_turn()
             return True, None
 
+    def _count_known_cards(self, viewer_bot, char_name):
+        revealed = sum(1 for p in self.players for c in p["cards"] if c["revealed"] and c["char"] == char_name)
+        in_hand = sum(1 for c in viewer_bot["cards"] if not c["revealed"] and c["char"] == char_name)
+        return revealed + in_hand
+
     def tick(self):
         with self.lock:
             now = time.time()
@@ -493,32 +540,49 @@ class CoupGame:
                 actor = self.current_player()
                 if actor and actor["is_bot"]:
                     hidden_slots = [i for i, c in enumerate(actor["cards"]) if not c["revealed"]]
-                    picks = list(range(len(self.exchange_pool)))
-                    random.shuffle(picks)
-                    self.finish_exchange(actor["id"], picks[:len(hidden_slots)])
+                    # Estrategista prioriza Duque/Assassino/Condessa; Blefadora prioriza Capitão/Embaixador/Assassino
+                    prio = ["duque", "condessa", "assassino", "capitao", "embaixador"] if actor.get("profile") == "strategist" else ["assassino", "capitao", "duque", "embaixador", "condessa"]
+                    ranked = sorted(range(len(self.exchange_pool)), key=lambda idx: prio.index(self.exchange_pool[idx]))
+                    self.finish_exchange(actor["id"], ranked[:len(hidden_slots)])
             elif self.phase in ("REACTION_WINDOW", "BLOCK_WINDOW", "BLOCK_REACTION_WINDOW"):
                 self._bot_react()
 
     def _bot_take_turn(self, bot):
         targets = [p for p in self.alive_players() if p["id"] != bot["id"]]
-        target = random.choice(targets)
+        # Mira em quem tem mais cartas/moedas
+        targets_sorted = sorted(targets, key=lambda t: (sum(1 for c in t["cards"] if not c["revealed"]), t["coins"]), reverse=True)
+        target = targets_sorted[0]
         my_chars = {c["char"] for c in bot["cards"] if not c["revealed"]}
+        is_bluffer = (bot.get("profile") == "bluffer")
 
         if bot["coins"] >= 10:
             atype = "COUP"
-        elif bot["coins"] >= 7 and random.random() < 0.75:
+        elif bot["coins"] >= 7 and (not is_bluffer or random.random() < 0.85):
             atype = "COUP"
-        elif "assassino" in my_chars and bot["coins"] >= 3 and random.random() < 0.65:
+        elif "assassino" in my_chars and bot["coins"] >= 3 and random.random() < 0.78:
             atype = "ASSASSINATE"
-        elif "duque" in my_chars and random.random() < 0.7:
+        elif "duque" in my_chars and random.random() < 0.8:
             atype = "TAX"
-        elif "capitao" in my_chars and any(t["coins"] > 0 for t in targets) and random.random() < 0.65:
-            target = random.choice([t for t in targets if t["coins"] > 0])
+        elif "capitao" in my_chars and any(t["coins"] > 0 for t in targets) and random.random() < 0.75:
+            rich = [t for t in targets_sorted if t["coins"] > 0]
+            target = rich[0]
             atype = "STEAL"
-        elif random.random() < 0.25:
-            atype = random.choice(["TAX", "EXCHANGE", "FOREIGN_AID"])
+        elif "embaixador" in my_chars and random.random() < 0.4:
+            atype = "EXCHANGE"
+        elif is_bluffer and random.random() < 0.42:
+            # Lady Beatriz adora blefar
+            opts = ["TAX", "EXCHANGE"]
+            if bot["coins"] >= 3:
+                opts.append("ASSASSINATE")
+            if any(t["coins"] > 0 for t in targets):
+                opts.append("STEAL")
+            atype = random.choice(opts)
+            if atype == "STEAL":
+                target = [t for t in targets_sorted if t["coins"] > 0][0]
+        elif (not is_bluffer) and random.random() < 0.12:
+            atype = random.choice(["TAX", "FOREIGN_AID"])
         else:
-            atype = "INCOME"
+            atype = "FOREIGN_AID" if random.random() < 0.3 else "INCOME"
 
         self.perform_action(bot["id"], atype, target["id"])
 
@@ -526,31 +590,74 @@ class CoupGame:
         act = self.pending
         for b in [p for p in self.alive_players() if p["is_bot"]]:
             bid = b["id"]
+            is_bluffer = (b.get("profile") == "bluffer")
+            my_chars = {c["char"] for c in b["cards"] if not c["revealed"]}
+            hidden_count = sum(1 for c in b["cards"] if not c["revealed"])
+
             if self.phase == "BLOCK_WINDOW" and bid == act["target"]:
-                my_chars = {c["char"] for c in b["cards"] if not c["revealed"]}
                 possible = [c for c in ACTION_META[act["type"]]["blockers"] if c in my_chars]
-                if possible or (act["type"] == "ASSASSINATE" and random.random() < 0.35):
-                    self.block_action(bid, possible[0] if possible else ACTION_META[act["type"]]["blockers"][0])
+                if possible:
+                    self.block_action(bid, possible[0])
+                elif act["type"] == "ASSASSINATE" and (hidden_count == 1 or (is_bluffer and random.random() < 0.38)):
+                    # Com 1 carta só, melhor blefar Condessa do que morrer sem tentar
+                    self.block_action(bid, "condessa")
+                elif act["type"] == "STEAL" and is_bluffer and random.random() < 0.25:
+                    self.block_action(bid, random.choice(["capitao", "embaixador"]))
                 else:
                     self.pass_reaction(bid)
                 return
+
             elif self.phase == "REACTION_WINDOW" and bid != act["actor"] and bid not in self.passed:
-                my_chars = {c["char"] for c in b["cards"] if not c["revealed"]}
+                claimed = ACTION_META[act["type"]]["claim"]
+                # 1. Contagem exata de cartas: se ja existem 3 conhecidas, desafio 100%!
+                if claimed and self._count_known_cards(b, claimed) >= 3:
+                    self.challenge(bid)
+                    return
+
+                # 2. Se for alvo, considera bloquear
                 if bid == act["target"]:
                     possible = [c for c in ACTION_META[act["type"]]["blockers"] if c in my_chars]
-                    if possible or (act["type"] == "ASSASSINATE" and random.random() < 0.3):
-                        self.block_action(bid, possible[0] if possible else ACTION_META[act["type"]]["blockers"][0])
+                    if possible:
+                        self.block_action(bid, possible[0])
                         return
-                if ACTION_META[act["type"]]["claim"] and random.random() < 0.12:
+                    if act["type"] == "ASSASSINATE" and (hidden_count == 1 or (is_bluffer and random.random() < 0.38)):
+                        self.block_action(bid, "condessa")
+                        return
+                    if act["type"] == "STEAL" and is_bluffer and random.random() < 0.22:
+                        self.block_action(bid, random.choice(["capitao", "embaixador"]))
+                        return
+
+                # 3. Bloqueio de Ajuda Externa
+                if act["type"] == "FOREIGN_AID":
+                    if "duque" in my_chars and random.random() < 0.85:
+                        self.block_action(bid, "duque")
+                        return
+                    if is_bluffer and random.random() < 0.22:
+                        self.block_action(bid, "duque")
+                        return
+
+                # 4. Contestação por perfil
+                chal_prob = 0.20 if is_bluffer else 0.08
+                if claimed and random.random() < chal_prob:
+                    self.challenge(bid)
+                    return
+
+                self.pass_reaction(bid)
+                return
+
+            elif self.phase == "BLOCK_REACTION_WINDOW" and bid != act["blocker"] and bid not in self.passed:
+                claimed = act["block_char"]
+                if claimed and self._count_known_cards(b, claimed) >= 3:
+                    self.challenge(bid)
+                    return
+                chal_prob = 0.22 if is_bluffer else 0.09
+                if act["actor"] == bid and random.random() < (chal_prob + 0.12):
+                    self.challenge(bid)
+                    return
+                if random.random() < chal_prob:
                     self.challenge(bid)
                     return
                 self.pass_reaction(bid)
-                return
-            elif self.phase == "BLOCK_REACTION_WINDOW" and bid != act["blocker"] and bid not in self.passed:
-                if random.random() < 0.12:
-                    self.challenge(bid)
-                else:
-                    self.pass_reaction(bid)
                 return
 
     def serialize(self, viewer_id):
@@ -568,6 +675,7 @@ class CoupGame:
                     "id": p["id"],
                     "name": p["name"],
                     "is_bot": p["is_bot"],
+                    "profile": p.get("profile"),
                     "coins": p["coins"],
                     "alive": p["alive"],
                     "cards": cards_view,
@@ -699,6 +807,11 @@ class CoupHandler(http.server.BaseHTTPRequestHandler):
 
         if path == "/api/join":
             pid, err = GAME.add_player(data.get("name"), is_bot=bool(data.get("is_bot", False)))
+            self._send_json({"ok": not err, "pid": pid, "error": err}, 200 if not err else 400)
+            return
+
+        if path == "/api/solo":
+            pid, err = GAME.start_solo(data.get("name"), data.get("pid"))
             self._send_json({"ok": not err, "pid": pid, "error": err}, 200 if not err else 400)
             return
 
