@@ -13,6 +13,9 @@ ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 MAX_PLAYERS = 5
 
 CHARACTERS = ["duque", "capitao", "assassino", "condessa", "embaixador"]
+PLAYER_AVATARS = ["🎩", "🦊", "🦁", "🐺", "🦉", "🐻", "🦅", "🐱", "🦝", "🐸", "🦋"]
+BOT_AVATARS = ["🤖", "👾", "🛸", "🦾"]
+
 CHAR_NAMES = {
     "duque": "Duque",
     "capitao": "Capitão",
@@ -32,10 +35,10 @@ ACTION_META = {
 }
 
 BOT_PROFILES = [
-    {"name": "Barão Valério", "profile": "strategist"},
-    {"name": "Lady Beatriz", "profile": "bluffer"},
-    {"name": "Conde Marcos", "profile": "strategist"},
-    {"name": "Duquesa Sofia", "profile": "bluffer"},
+    {"name": "Barão Valério", "profile": "strategist", "avatar": "🤖"},
+    {"name": "Lady Beatriz", "profile": "bluffer", "avatar": "👾"},
+    {"name": "Conde Marcos", "profile": "strategist", "avatar": "🛸"},
+    {"name": "Duquesa Sofia", "profile": "bluffer", "avatar": "🦾"},
 ]
 
 
@@ -54,7 +57,7 @@ def normalize_key(name):
 def find_card_assets():
     wanted = {"verso", "duque", "capitao", "assassino", "condessa", "embaixador"}
     found = {}
-    exts = (".png", ".jpg", ".jpeg", ".webp")
+    exts = (".webp", ".png", ".jpg", ".jpeg")
     for folder in (ASSETS_DIR, BASE_DIR):
         if not os.path.isdir(folder):
             continue
@@ -111,32 +114,53 @@ class CoupGame:
             return None
         return self.players[self.turn_idx % len(self.players)]
 
-    def add_player(self, name, is_bot=False, profile=None):
+    def add_player(self, name, is_bot=False, profile=None, avatar=None):
         with self.lock:
             if self.phase != "LOBBY":
                 return None, "Partida já está em andamento."
             if len(self.players) >= MAX_PLAYERS:
                 return None, f"Limite máximo de {MAX_PLAYERS} jogadores."
-            if is_bot and not profile:
-                used = {p["name"] for p in self.players}
-                pick = next((b for b in BOT_PROFILES if b["name"] not in used), BOT_PROFILES[0])
-                name = pick["name"]
-                profile = pick["profile"]
-            clean_name = (name or "Jogador").strip()[:18]
+
+            used_avatars = {p.get("avatar") for p in self.players}
+            if is_bot:
+                if not profile:
+                    used_names = {p["name"] for p in self.players}
+                    pick = next((b for b in BOT_PROFILES if b["name"] not in used_names), BOT_PROFILES[0])
+                    name = pick["name"]
+                    profile = pick["profile"]
+                    avatar = pick["avatar"]
+                if not avatar or avatar in used_avatars:
+                    avail_b = [a for a in BOT_AVATARS if a not in used_avatars]
+                    avatar = avail_b[0] if avail_b else "🤖"
+                clean_name = (name or "Robô").strip()[:18]
+            else:
+                clean_name = (name or "").strip()[:18]
+                if not clean_name:
+                    return None, "Digite seu nome para entrar na partida."
+                if avatar:
+                    if avatar not in PLAYER_AVATARS:
+                        return None, "Escolha um avatar válido."
+                    if avatar in used_avatars:
+                        return None, "Esse avatar já foi escolhido por outro jogador."
+                else:
+                    avail = [a for a in PLAYER_AVATARS if a not in used_avatars]
+                    avatar = avail[0] if avail else "🎩"
+
             pid = str(uuid.uuid4())[:8]
             self.players.append({
                 "id": pid,
                 "name": clean_name,
+                "avatar": avatar,
                 "is_bot": is_bot,
                 "profile": profile,
                 "coins": 2,
                 "cards": [],
                 "alive": True,
             })
-            self.log(f"{clean_name} entrou na mesa.")
+            self.log(f"{avatar} {clean_name} entrou na mesa.")
             return pid, None
 
-    def start_solo(self, human_name):
+    def start_solo(self, human_name, avatar=None):
         with self.lock:
             if self.phase != "LOBBY":
                 return None, "Partida já está em andamento. Reinicie a mesa no Log."
@@ -148,13 +172,16 @@ class CoupGame:
                 pid = humans[0]["id"]
                 if human_name and human_name.strip():
                     humans[0]["name"] = human_name.strip()[:18]
+                if avatar and avatar in PLAYER_AVATARS:
+                    humans[0]["avatar"] = avatar
             else:
-                pid, err = self.add_player(human_name or "Você", is_bot=False)
+                clean = (human_name or "").strip() or "Você"
+                pid, err = self.add_player(clean, is_bot=False, avatar=avatar)
                 if err:
                     return None, err
 
-            self.add_player("Barão Valério", is_bot=True, profile="strategist")
-            self.add_player("Lady Beatriz", is_bot=True, profile="bluffer")
+            self.add_player("Barão Valério", is_bot=True, profile="strategist", avatar="🤖")
+            self.add_player("Lady Beatriz", is_bot=True, profile="bluffer", avatar="👾")
             ok, err = self.start_game()
             if not ok:
                 return None, err
@@ -234,7 +261,7 @@ class CoupGame:
             return True
         return False
 
-    def _pause_event(self, title, detail, next_step, card_char=None, card_anim=None):
+    def _pause_event(self, title, detail, next_step, card_char=None, card_anim=None, swap_flow=None):
         self.last_event_text = f"{title}: {detail}"
         if not self.alive_humans():
             self._run_next_step(next_step)
@@ -243,7 +270,8 @@ class CoupGame:
             "title": title,
             "detail": detail,
             "card_char": card_char,
-            "card_anim": card_anim,  # "shake" | "grayscale" | None
+            "card_anim": card_anim,
+            "swap_flow": swap_flow,
             "ack_by": set(),
             "next_step": next_step,
         }
@@ -266,7 +294,7 @@ class CoupGame:
                 {"kind": step["after_kind"], "proven_swap": (accused["id"], claimed)},
                 reason=f"❌ Contestação falhou! {accused['name']} tinha {CHAR_NAMES[claimed]}. Escolha uma carta sua para perder.",
                 summary_title="💀 Influência Perdida",
-                summary_prefix=f"Por ter contestado errado,",
+                summary_prefix="Por ter contestado errado,",
             )
 
     def ack_event(self, pid):
@@ -340,9 +368,9 @@ class CoupGame:
         elim_txt = f" ({target['name']} foi eliminado!)" if eliminated else ""
         detail = f"{prefix} {target['name']} perdeu {lost_name}.{elim_txt}".strip()
 
+        swap_flow = None
         game_ended = (len(self.alive_players()) <= 1)
         if game_ended:
-            # Se a perda encerrou o jogo, NAO troca a carta provada do vencedor
             next_step = {"kind": "FINISH_GAME_OVER"}
         else:
             swap_info = after_ctx.get("proven_swap")
@@ -350,10 +378,10 @@ class CoupGame:
                 accused = self.get_player(swap_info[0])
                 if accused and accused["alive"]:
                     self._swap_proven_card(accused, swap_info[1])
-                    detail += f" ({accused['name']} trocou seu {CHAR_NAMES[swap_info[1]]} no baralho)."
+                    swap_flow = {"accused_name": accused["name"], "char": swap_info[1]}
             next_step = {"kind": "AFTER_LOSE", "after_ctx": after_ctx}
 
-        self._pause_event(title, detail, next_step, card_char=lost_char, card_anim="grayscale")
+        self._pause_event(title, detail, next_step, card_char=lost_char, card_anim="grayscale", swap_flow=swap_flow)
 
     def _after_lose(self, after_ctx):
         kind = after_ctx["kind"]
@@ -390,7 +418,7 @@ class CoupGame:
             actor["coins"] += 3
             msg = f"{actor['name']} recebeu +3 moedas (Duque)."
             self.log(f"🪙 {msg}")
-            self._pause_event("👑 Taxas (Duque)", msg, {"kind": "NEXT_TURN"})
+            self._pause_event("♛ Taxas (Duque)", msg, {"kind": "NEXT_TURN"})
         elif atype == "STEAL":
             if target and target["alive"]:
                 stolen = min(2, target["coins"])
@@ -398,7 +426,7 @@ class CoupGame:
                 actor["coins"] += stolen
                 msg = f"{actor['name']} extorquiu {stolen} moeda(s) de {target['name']}."
                 self.log(f"🪙 {msg}")
-                self._pause_event("🏴‍☠️ Extorquir (Capitão)", msg, {"kind": "NEXT_TURN"})
+                self._pause_event("♜ Extorquir (Capitão)", msg, {"kind": "NEXT_TURN"})
             else:
                 self._advance_turn()
         elif atype == "ASSASSINATE":
@@ -715,7 +743,7 @@ class CoupGame:
             random.shuffle(self.deck)
             msg = f"{actor['name']} concluiu a troca de cartas (Embaixador)."
             self.log(f"🃏 {msg}")
-            self._pause_event("🃏 Troca Concluída", msg, {"kind": "NEXT_TURN"})
+            self._pause_event("⇄ Troca Concluída", msg, {"kind": "NEXT_TURN"})
             return True, None
 
     def _count_known_cards(self, viewer_bot, char_name):
@@ -880,6 +908,7 @@ class CoupGame:
                 players_view.append({
                     "id": p["id"],
                     "name": p["name"],
+                    "avatar": p.get("avatar", "🎩"),
                     "is_bot": p["is_bot"],
                     "profile": p.get("profile"),
                     "coins": p["coins"],
@@ -911,6 +940,7 @@ class CoupGame:
                     "detail": self.event_ctx["detail"],
                     "card_char": self.event_ctx.get("card_char"),
                     "card_anim": self.event_ctx.get("card_anim"),
+                    "swap_flow": self.event_ctx.get("swap_flow"),
                     "acked": viewer_id in self.event_ctx["ack_by"],
                 }
 
@@ -928,11 +958,13 @@ class CoupGame:
                     "has_it": has_it,
                 }
 
+            used_av = {p.get("avatar") for p in self.players}
             actor = self.current_player()
             return {
                 "phase": self.phase,
                 "max_players": MAX_PLAYERS,
                 "players": players_view,
+                "available_avatars": [a for a in PLAYER_AVATARS if a not in used_av],
                 "deck_count": len(self.deck),
                 "current_player_id": actor["id"] if actor else None,
                 "pending": self.pending,
@@ -1005,15 +1037,6 @@ class CoupHandler(http.server.BaseHTTPRequestHandler):
                 alt = os.path.join(BASE_DIR, fname)
                 if os.path.isfile(alt):
                     fpath = alt
-                elif fname == "mesa.jpg":
-                    for folder in (ASSETS_DIR, BASE_DIR):
-                        if os.path.isdir(folder):
-                            for f in os.listdir(folder):
-                                if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
-                                    fpath = os.path.join(folder, f)
-                                    break
-                        if os.path.isfile(fpath):
-                            break
             if not os.path.isfile(fpath):
                 self.send_error(404)
                 return
@@ -1046,12 +1069,16 @@ class CoupHandler(http.server.BaseHTTPRequestHandler):
         data = self._read_json()
 
         if path == "/api/join":
-            pid, err = GAME.add_player(data.get("name"), is_bot=bool(data.get("is_bot", False)))
+            pid, err = GAME.add_player(
+                data.get("name"),
+                is_bot=bool(data.get("is_bot", False)),
+                avatar=data.get("avatar"),
+            )
             self._send_json({"ok": not err, "pid": pid, "error": err}, 200 if not err else 400)
             return
 
         if path == "/api/solo":
-            pid, err = GAME.start_solo(data.get("name"))
+            pid, err = GAME.start_solo(data.get("name"), avatar=data.get("avatar"))
             self._send_json({"ok": not err, "pid": pid, "error": err}, 200 if not err else 400)
             return
 
