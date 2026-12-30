@@ -13,7 +13,6 @@
   <style>
     :root {
       --table-dark: #101720;
-      --table-mid: #1a2432;
       --table-card: #1f2a3a;
       --table-border: #334358;
       --parchment: #f4efe3;
@@ -41,9 +40,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
       overscroll-behavior-y: contain;
     }
-
     .serif { font-family: "Cinzel", "Cormorant Garamond", Georgia, serif; }
-    .script-serif { font-family: "Cormorant Garamond", Georgia, serif; }
 
     header {
       position: sticky; top: 0; z-index: 30;
@@ -61,10 +58,7 @@
     }
     .brand span { color: #54a86e; }
     .hdr-btns { display: flex; gap: 6px; align-items: center; }
-    .pill {
-      background: var(--table-card); border: 1px solid var(--table-border);
-      padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--parchment);
-    }
+    .pill { background: var(--table-card); border: 1px solid var(--table-border); padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--parchment); }
 
     button {
       background: var(--table-card); color: var(--parchment);
@@ -74,7 +68,7 @@
     button:active:not(:disabled) { transform: scale(0.97); opacity: 0.9; }
     button:disabled { opacity: 0.35; }
     button.primary { background: var(--emerald); color: #fff; border-color: #215230; }
-    button.gold-btn { background: var(--gold); color: #19150d; border-color: #a67f26; }
+    button.solo-btn { background: linear-gradient(135deg, #2c5170, #1f3950); color: #fff; border-color: #182c3d; }
     button.danger { background: var(--crimson); border-color: #771f22; color: #fff; }
     button.success { background: var(--emerald); border-color: #215230; color: #fff; }
     button.info { background: var(--capitao); border-color: #213e56; color: #fff; }
@@ -82,7 +76,6 @@
 
     .app-wrap { max-width: 540px; margin: 0 auto; padding: 10px 12px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 11px; }
 
-    /* Cartão Pergaminho com cantoneiras barrocas */
     .parchment-box {
       position: relative;
       background: linear-gradient(165deg, #f7f3e8 0%, var(--parchment) 55%, var(--parchment-2) 100%);
@@ -121,6 +114,15 @@
       padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
     }
     .lobby-chip button { background: #e8dfd0; color: var(--ink); border-color: var(--parchment-border); }
+
+    .solo-card {
+      background: rgba(44, 81, 112, 0.12);
+      border: 1.5px solid rgba(44, 81, 112, 0.35);
+      border-radius: 12px; padding: 10px;
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .bot-desc { font-size: 11.5px; color: var(--ink-muted); line-height: 1.4; }
+
     .share-box {
       background: rgba(155, 195, 189, 0.25);
       border: 1.5px dashed var(--teal-deep);
@@ -128,7 +130,6 @@
     }
     .share-box img { display: block; margin: 8px auto 0; border-radius: 8px; background: #fff; padding: 6px; border: 1px solid var(--parchment-border); }
 
-    /* Oponentes na Mesa */
     .opponents-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .opp-card {
       background: linear-gradient(180deg, #212d3d, #192230);
@@ -140,10 +141,9 @@
     .opp-card.targeted { border-color: var(--crimson); background: linear-gradient(180deg, #321e26, #25171d); }
     .opp-card.dead { opacity: 0.42; filter: grayscale(0.85); }
     .opp-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; }
-    .opp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100px; }
+    .opp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
     .opp-cards { display: flex; gap: 6px; justify-content: center; }
 
-    /* Moedas visuais (Prata 1 & Ouro V) */
     .coins-wrap { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
     .coin {
       width: 17px; height: 17px; border-radius: 50%;
@@ -154,9 +154,7 @@
     .coin.gold { background: radial-gradient(circle at 30% 30%, #f5d87d, #c6962c 75%); color: #473207; border: 1px solid #8a6414; }
     .coin.silver { background: radial-gradient(circle at 30% 30%, #f0f2f5, #9da5b0 80%); color: #2b3038; border: 1px solid #6b727d; }
     .coin-total { font-size: 12px; font-weight: 800; color: #f5d87d; margin-left: 2px; }
-    .coin-total.on-light { color: #7a5810; }
 
-    /* Cartas */
     .art-card {
       position: relative; width: 52px; height: 75px; border-radius: 7px; overflow: hidden;
       border: 2px solid #dcd3bf; background: var(--parchment); flex-shrink: 0;
@@ -175,7 +173,6 @@
     }
     .art-card.hand .art-fallback { font-size: 14px; }
 
-    /* Carimbo de tinta vermelha em carta eliminada */
     .dead-tag {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-14deg);
       background: rgba(155, 42, 45, 0.92); color: #fff8f0;
@@ -185,7 +182,6 @@
     }
     .art-card.hand .dead-tag { font-size: 12px; padding: 3px 8px; border-width: 2px; }
 
-    /* Flip 3D para a mão */
     .flip-wrap { width: 118px; height: 170px; perspective: 900px; -webkit-perspective: 900px; }
     .flip-inner {
       position: relative; width: 100%; height: 100%;
@@ -193,13 +189,9 @@
       transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
     }
     .flip-wrap.flipped .flip-inner { transform: rotateY(180deg); }
-    .flip-face {
-      position: absolute; inset: 0;
-      backface-visibility: hidden; -webkit-backface-visibility: hidden;
-    }
+    .flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
     .flip-back { transform: rotateY(180deg); }
 
-    /* Banner Central Pergaminho */
     .banner-title { font-family: "Cinzel", Georgia, serif; font-size: 16px; font-weight: 800; color: var(--crimson); margin-bottom: 4px; text-align: center; }
     .banner-sub { font-size: 13.5px; color: var(--ink); line-height: 1.38; text-align: center; }
     .wait-pill {
@@ -210,18 +202,13 @@
     .react-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 11px; }
     .react-btns button.full { grid-column: span 2; }
 
-    /* Sua Mão */
     .hand-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .hand-cards { display: flex; justify-content: center; gap: 18px; }
 
-    /* Ações com cores dos personagens */
     .target-pill { font-size: 12px; color: #c7d1de; text-align: center; margin-bottom: 9px; }
     .target-pill b { color: #f1787b; }
     .actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .act-btn {
-      text-align: left; padding: 10px 11px; font-size: 13px; line-height: 1.2;
-      border-left-width: 5px;
-    }
+    .act-btn { text-align: left; padding: 10px 11px; font-size: 13px; line-height: 1.2; border-left-width: 5px; }
     .act-btn small { display: block; font-weight: 400; color: #c9d2de; font-size: 11px; margin-top: 2px; }
     .act-btn.full { grid-column: span 2; text-align: center; border-left-width: 1px; }
 
@@ -231,7 +218,6 @@
     .act-assassino { background: linear-gradient(135deg, #27242c, #18161c); border-color: #4a4554; border-left-color: #9b95a8; }
     .act-embaixador { background: linear-gradient(135deg, #463b18, #302810); border-color: #786426; border-left-color: #dcb649; }
 
-    /* Modais Pergaminho (Réplica do Resumo de Turno) */
     .modal-bg { position: fixed; inset: 0; background: rgba(6, 10, 15, 0.8); display: none; align-items: flex-end; justify-content: center; z-index: 60; }
     .modal-bg.open { display: flex; }
     .sheet {
@@ -270,17 +256,28 @@
       Coloque em <b>assets/</b> as 6 cartas (<b>verso, duque, capitao, assassino, condessa, embaixador</b>) em PNG ou JPG.
     </div>
 
-    <!-- LOBBY EM PERGAMINHO -->
     <section class="parchment-box col" id="lobby-view">
       <div class="serif" style="font-size:18px; font-weight:800; color:var(--crimson); text-align:center;">A Corte — Até 5 Jogadores</div>
+
       <div id="join-controls" class="col">
         <input type="text" id="player-name" placeholder="Seu nome (ex: João)" maxlength="16" />
-        <button class="primary" onclick="joinGame()">Entrar na Corte</button>
+        <button class="primary" onclick="joinGame()">Entrar com Amigos</button>
       </div>
+
       <div id="me-joined-bar" style="display:none;" class="row">
         <span style="flex:1; font-size:13px;">Conectado como <b id="my-lobby-name" style="color:var(--emerald)"></b></span>
         <button class="icon-btn" onclick="leaveLobby()" style="background:#fffdf8; color:var(--ink); border-color:var(--parchment-border);">Sair</button>
       </div>
+
+      <!-- MODO SOLO VS MÁQUINA -->
+      <div class="solo-card" id="solo-card">
+        <button class="solo-btn" onclick="startSolo()">🤖 Jogar Sozinho vs Máquina (2 Robôs)</button>
+        <div class="bot-desc">
+          <b>🎩 Barão Valério:</b> estrategista cauteloso, raramente blefa e conta cartas.<br/>
+          <b>🎭 Lady Beatriz:</b> ousada e blefadora, pressiona a mesa e contesta bastante.
+        </div>
+      </div>
+
       <div>
         <div class="row" style="justify-content:space-between;">
           <span style="font-size:12px; color:var(--ink-muted); font-weight:700;">Jogadores na mesa (<span id="lobby-count">0</span>/5):</span>
@@ -288,7 +285,9 @@
         </div>
         <div class="lobby-players" id="lobby-players"></div>
       </div>
+
       <button class="success" id="btn-start" onclick="startGame()" style="padding:13px; font-size:15px;">Iniciar Partida</button>
+
       <div class="share-box" id="share-box">
         <div style="font-weight:700; color:var(--ink);">Convide os outros iPhones:</div>
         <div id="share-url-txt" style="color:var(--ink); font-weight:600; margin:4px 0; word-break:break-all;"></div>
@@ -300,10 +299,8 @@
       </div>
     </section>
 
-    <!-- MESA -->
     <section id="game-view" class="col" style="display:none;">
       <div class="opponents-grid" id="opponents-grid"></div>
-
       <div class="parchment-box" id="banner"></div>
 
       <div class="dark-box" id="hand-box">
@@ -324,7 +321,6 @@
     </section>
   </div>
 
-  <!-- MODAL REGRAS (RÉPLICA DOS CARTÕES FÍSICOS) -->
   <div class="modal-bg" id="rules-modal" onclick="if(event.target===this) closeSheet('rules-modal')">
     <div class="sheet">
       <h3>Os Personagens & Resumo</h3>
@@ -340,7 +336,6 @@
     </div>
   </div>
 
-  <!-- MODAL HISTÓRICO -->
   <div class="modal-bg" id="log-modal" onclick="if(event.target===this) closeSheet('log-modal')">
     <div class="sheet">
       <div class="row" style="justify-content:space-between; margin-bottom:10px;">
@@ -438,9 +433,7 @@
       try {
         const res = await fetch("/api/assets");
         const found = await res.json();
-        Object.keys(cardImages).forEach((k) => {
-          if (found[k]) cardImages[k] = found[k];
-        });
+        Object.keys(cardImages).forEach((k) => { if (found[k]) cardImages[k] = found[k]; });
         lastHandSig = "";
         if (lastState) render(lastState);
         if (Object.values(cardImages).some(v => !v)) loadFromMesa();
@@ -492,6 +485,14 @@
       poll();
     }
 
+    async function startSolo() {
+      const name = document.getElementById("player-name").value.trim() || "Você";
+      const res = await api("/api/solo", { name, pid: myPid });
+      myPid = res.pid;
+      localStorage.setItem("coup_iphone_pid", myPid);
+      poll();
+    }
+
     async function leaveLobby() {
       if (myPid) await api("/api/kick", { pid: myPid }).catch(() => {});
       myPid = "";
@@ -500,8 +501,7 @@
     }
 
     async function addBot() {
-      const n = (lastState?.players?.length || 0) + 1;
-      await api("/api/join", { name: `Bot ${n}`, is_bot: true });
+      await api("/api/join", { is_bot: true });
       poll();
     }
 
@@ -601,12 +601,8 @@
       wrap.dataset.revealed = revealed ? "1" : "0";
       const inner = document.createElement("div");
       inner.className = "flip-inner";
-
-      const front = renderArtCard(charName, revealed, "hand flip-face", selectable ? "selectable" : "", onClick);
-      const back = renderArtCard(null, false, "hand flip-face flip-back", "", null);
-
-      inner.appendChild(front);
-      inner.appendChild(back);
+      inner.appendChild(renderArtCard(charName, revealed, "hand flip-face", selectable ? "selectable" : "", onClick));
+      inner.appendChild(renderArtCard(null, false, "hand flip-face flip-back", "", null));
       wrap.appendChild(inner);
       return wrap;
     }
@@ -647,8 +643,10 @@
       if (isLobby) {
         lastHandSig = "";
         const full = state.players.length >= (state.max_players || 5);
+        const humansCount = state.players.filter(p => !p.is_bot).length;
         document.getElementById("join-controls").style.display = (me || full) ? "none" : "flex";
         document.getElementById("me-joined-bar").style.display = me ? "flex" : "none";
+        document.getElementById("solo-card").style.display = humansCount <= 1 ? "flex" : "none";
         if (me) document.getElementById("my-lobby-name").textContent = me.name;
         document.getElementById("lobby-count").textContent = state.players.length;
         document.getElementById("btn-add-bot").disabled = full;
@@ -659,7 +657,8 @@
         state.players.forEach(p => {
           const chip = document.createElement("div");
           chip.className = "lobby-chip";
-          chip.innerHTML = `<span>${p.name}${p.is_bot ? " 🤖" : ""}</span>`;
+          const icon = p.is_bot ? (p.profile === "bluffer" ? " 🎭" : " 🎩") : "";
+          chip.innerHTML = `<span>${p.name}${icon}</span>`;
           const x = document.createElement("button");
           x.textContent = "×"; x.className = "icon-btn"; x.style.padding = "2px 6px";
           x.onclick = () => kick(p.id);
@@ -689,12 +688,13 @@
       state.players.filter(p => p.id !== myPid).forEach(p => {
         const isTargeted = p.id === selectedTargetId && p.alive;
         const hasPassed = inReact && p.alive && state.passed.includes(p.id);
+        const botIcon = p.is_bot ? (p.profile === "bluffer" ? "🎭 " : "🎩 ") : "";
         const div = document.createElement("div");
         div.className = `opp-card ${p.is_turn ? "turn" : ""} ${isTargeted ? "targeted" : ""} ${!p.alive ? "dead" : ""}`;
         if (p.alive) div.onclick = () => { selectedTargetId = p.id; render(lastState); };
         div.innerHTML = `
           <div class="opp-top">
-            <span class="opp-name">${p.is_turn ? "👑 " : ""}${isTargeted ? "🎯 " : ""}${p.name} ${hasPassed ? "✅" : ""}</span>
+            <span class="opp-name">${p.is_turn ? "👑 " : ""}${isTargeted ? "🎯 " : ""}${botIcon}${p.name} ${hasPassed ? "✅" : ""}</span>
             ${renderCoinsHtml(p.coins)}
           </div>`;
         const row = document.createElement("div");
