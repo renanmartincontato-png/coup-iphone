@@ -30,8 +30,6 @@
       --assassino: #242129;
       --embaixador: #856f22;
       --condessa: #af3838;
-      --team-blue: #3b7db8;
-      --team-red: #b84245;
       --flourish: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cpath d='M2 14 C2 6 6 2 14 2 M6 10 C6 7 8 6 11 6 M2 2 L7 7' fill='none' stroke='%23231f24' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='4' r='1.3' fill='%23231f24'/%3E%3Ccircle cx='4' cy='16' r='1.3' fill='%23231f24'/%3E%3C/svg%3E");
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -113,20 +111,12 @@
     .row { display: flex; gap: 8px; align-items: center; }
     .col { display: flex; flex-direction: column; gap: 10px; }
 
-    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #e3dac6; padding: 4px; border-radius: 10px; border: 1px solid var(--parchment-border); }
-    .mode-btn {
-      background: transparent; color: var(--ink-muted); border: none; padding: 9px 6px; font-size: 12.5px; border-radius: 8px;
-    }
-    .mode-btn.active { background: #263445; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.25); }
-
     .lobby-players { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
     .lobby-chip {
       display: flex; align-items: center; gap: 6px;
       background: #fffdf8; color: var(--ink); border: 1.5px solid var(--parchment-border);
       padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
     }
-    .lobby-chip.team-blue { border-color: var(--team-blue); background: #edf4fb; }
-    .lobby-chip.team-red { border-color: var(--team-red); background: #fcedee; }
     .lobby-chip button { background: #e8dfd0; color: var(--ink); border-color: var(--parchment-border); }
 
     .solo-card {
@@ -151,20 +141,12 @@
       border-radius: 12px; padding: 7px; display: flex; flex-direction: column; gap: 6px;
       transition: border-color 0.2s, box-shadow 0.2s;
     }
-    .opp-card.team-blue-card { border-left: 5px solid var(--team-blue); }
-    .opp-card.team-red-card { border-left: 5px solid var(--team-red); }
     .opp-card.turn { border-color: var(--gold); box-shadow: 0 0 14px rgba(207, 161, 60, 0.35); }
     .opp-card.targeted { border-color: var(--crimson); background: linear-gradient(180deg, #321e26, #25171d); }
     .opp-card.dead { opacity: 0.42; filter: grayscale(0.85); }
     .opp-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; }
     .opp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 105px; }
     .opp-cards { display: flex; gap: 5px; justify-content: center; }
-
-    .team-badge {
-      display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; color: #fff;
-    }
-    .team-badge.blue { background: var(--team-blue); }
-    .team-badge.red { background: var(--team-red); }
 
     .coins-wrap { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
     .coin {
@@ -177,6 +159,7 @@
     .coin.silver { background: radial-gradient(circle at 30% 30%, #f0f2f5, #9da5b0 80%); color: #2b3038; border: 1px solid #6b727d; }
     .coin-total { font-size: 12px; font-weight: 800; color: #f5d87d; margin-left: 2px; }
 
+    /* Cartas MAIORES (responsivas ao tamanho do iPhone) */
     .art-card {
       position: relative;
       width: clamp(66px, 18.5vw, 96px);
@@ -185,8 +168,15 @@
       border: 2px solid #dcd3bf; background: var(--parchment); flex-shrink: 0;
       box-shadow: 0 3px 9px rgba(0,0,0,0.48);
     }
-    .art-card.hand { width: 100%; height: 100%; border-radius: 12px; border-width: 2.5px; }
-    .art-card.pool { width: clamp(92px, 24vw, 120px); aspect-ratio: 52 / 75; border-radius: 10px; border-width: 2px; }
+    .art-card.hand {
+      width: 100%; height: 100%;
+      border-radius: 12px; border-width: 2.5px;
+    }
+    .art-card.pool {
+      width: clamp(92px, 24vw, 120px);
+      aspect-ratio: 52 / 75;
+      border-radius: 10px; border-width: 2px;
+    }
     .art-card.revealed { border-color: var(--crimson); }
     .art-card.selectable { border-color: var(--gold); box-shadow: 0 0 16px rgba(207, 161, 60, 0.75); cursor: pointer; }
     .art-card.selected { border-color: var(--emerald); box-shadow: 0 0 16px rgba(44, 107, 64, 0.85); transform: translateY(-5px); }
@@ -296,16 +286,11 @@
     </div>
 
     <section class="parchment-box col" id="lobby-view">
-      <div class="serif" style="font-size:18px; font-weight:800; color:var(--crimson); text-align:center;">A Corte</div>
-
-      <div class="mode-switch">
-        <button class="mode-btn active" id="mode-ffa" onclick="setMode('ffa')">⚔️ Cada um por si (até 5)</button>
-        <button class="mode-btn" id="mode-teams" onclick="setMode('teams')">🤝 Em Equipes (2x2, 3x3, 4x4)</button>
-      </div>
+      <div class="serif" style="font-size:18px; font-weight:800; color:var(--crimson); text-align:center;">A Corte — Até 5 Jogadores</div>
 
       <div id="join-controls" class="col">
         <input type="text" id="player-name" placeholder="Seu nome (ex: Renan)" maxlength="16" />
-        <button class="primary" onclick="joinGame()">Entrar na Mesa</button>
+        <button class="primary" onclick="joinGame()">Entrar com Amigos</button>
       </div>
 
       <div id="me-joined-bar" style="display:none;" class="row">
@@ -314,17 +299,17 @@
       </div>
 
       <div class="solo-card" id="solo-card">
-        <button class="solo-btn" id="btn-solo" onclick="startSolo()">🤖 Jogar Sozinho vs Máquina</button>
-        <div class="bot-desc" id="solo-desc"></div>
+        <button class="solo-btn" onclick="startSolo()">🤖 Jogar Sozinho vs Máquina (2 Robôs)</button>
+        <div class="bot-desc">
+          <b>🎩 Barão Valério:</b> estrategista cauteloso, raramente blefa e conta cartas.<br/>
+          <b>🎭 Lady Beatriz:</b> ousada e blefadora, pressiona a mesa e contesta bastante.
+        </div>
       </div>
 
       <div>
         <div class="row" style="justify-content:space-between;">
-          <span style="font-size:12px; color:var(--ink-muted); font-weight:700;" id="lobby-count-lbl">Jogadores na mesa (0/5):</span>
+          <span style="font-size:12px; color:var(--ink-muted); font-weight:700;">Jogadores na mesa (<span id="lobby-count">0</span>/5):</span>
           <button class="icon-btn" id="btn-add-bot" onclick="addBot()" style="background:#fffdf8; color:var(--ink); border-color:var(--parchment-border);">+ Bot</button>
-        </div>
-        <div id="teams-hint" style="display:none; font-size:11.5px; color:var(--ink-muted); margin-top:4px;">
-          Toque no nome de um jogador para trocar de time (<b>🔵 Azul</b> / <b>🔴 Vermelho</b>).
         </div>
         <div class="lobby-players" id="lobby-players"></div>
       </div>
@@ -349,9 +334,8 @@
 
       <div class="dark-box" id="hand-box">
         <div class="hand-header">
-          <div class="row" style="gap:7px;">
+          <div class="row" style="gap:8px;">
             <span class="serif" style="font-weight:700; font-size:15px; color:var(--parchment);" id="my-name-lbl">Você</span>
-            <span id="my-team-badge"></span>
             <span id="my-coins-wrap"></span>
           </div>
           <button class="icon-btn" id="btn-privacy" onclick="togglePrivacy()">👁️ Esconder</button>
@@ -360,7 +344,7 @@
       </div>
 
       <div class="dark-box" id="actions-box">
-        <div class="target-pill" id="target-pill">Toque em um adversário acima para mirar</div>
+        <div class="target-pill" id="target-pill">Toque em um oponente acima para mirar</div>
         <div class="actions-grid" id="actions-grid"></div>
       </div>
     </section>
@@ -377,7 +361,6 @@
       <div class="rule-item"><span class="rule-assassino">Assassino</span> — <b>Assassinar:</b> Pague 3 moedas. Alvo perde uma influência. <i>Pode ser bloqueado pela Condessa.</i></div>
       <div class="rule-item"><span class="rule-condessa">Condessa</span> — Bloqueia o assassino. <i>Não pode ser bloqueada.</i></div>
       <div class="rule-item"><span class="rule-embaixador">Embaixador</span> — <b>Trocar:</b> Compre 2 cartas e devolva 2 para o Baralho da Corte. <i>Também bloqueia o Capitão.</i></div>
-      <div class="rule-item"><b>🤝 Modo Equipes:</b> Não é permitido atacar, contestar ou bloquear um aliado. Vence a equipe que eliminar todos os adversários.</div>
       <button class="primary" style="width:100%; margin-top:14px;" onclick="closeSheet('rules-modal')">Fechar</button>
     </div>
   </div>
@@ -523,9 +506,6 @@
       return data;
     }
 
-    async function setMode(mode) { await api("/api/mode", { mode }); poll(); }
-    async function switchTeam(pid) { await api("/api/switch_team", { pid }); poll(); }
-
     async function joinGame() {
       const name = document.getElementById("player-name").value.trim() || "Jogador";
       const res = await api("/api/join", { name });
@@ -536,8 +516,7 @@
 
     async function startSolo() {
       const name = document.getElementById("player-name").value.trim() || "Você";
-      const mode = lastState?.game_mode || "ffa";
-      const res = await api("/api/solo", { name, mode });
+      const res = await api("/api/solo", { name });
       myPid = res.pid;
       localStorage.setItem("coup_iphone_pid", myPid);
       poll();
@@ -659,25 +638,19 @@
       return state.players.find(p => p.id === pid)?.name || "?";
     }
 
-    function isAlly(state, p1, p2) {
-      return state.game_mode === "teams" && p1 && p2 && p1.team === p2.team;
-    }
-
     function checkTurnAlert(state, me) {
       if (!me || !me.alive || state.phase === "LOBBY") return;
       const alertKey = `${state.phase}|${state.current_player_id}|${state.pending?.actor||""}|${state.pending?.blocker||""}|${state.lose_player_id||""}|${state.event?.detail||""}`;
       if (alertKey === lastAlertKey) return;
       lastAlertKey = alertKey;
-      const actor = state.pending ? state.players.find(x => x.id === state.pending.actor) : null;
-      const blocker = state.pending?.blocker ? state.players.find(x => x.id === state.pending.blocker) : null;
       const needsMe =
         (state.phase === "TURN_ACTION" && state.current_player_id === myPid) ||
         (state.phase === "CHOOSE_LOSE_CARD" && state.lose_player_id === myPid) ||
         (state.phase === "AMBASSADOR_EXCHANGE" && state.current_player_id === myPid) ||
         (state.phase === "BLOCK_WINDOW" && state.pending?.target === myPid) ||
         (state.phase === "EVENT_ACK" && state.event && !state.event.acked) ||
-        (state.phase === "REACTION_WINDOW" && state.pending?.actor !== myPid && !isAlly(state, me, actor) && !state.passed.includes(myPid)) ||
-        (state.phase === "BLOCK_REACTION_WINDOW" && state.pending?.blocker !== myPid && !isAlly(state, me, blocker) && !state.passed.includes(myPid));
+        (state.phase === "REACTION_WINDOW" && state.pending?.actor !== myPid && !state.passed.includes(myPid)) ||
+        (state.phase === "BLOCK_REACTION_WINDOW" && state.pending?.blocker !== myPid && !state.passed.includes(myPid));
       if (needsMe) playChime();
     }
 
@@ -691,60 +664,29 @@
       document.getElementById("pill-deck").textContent = `🃏 ${state.deck_count}`;
 
       const isLobby = state.phase === "LOBBY";
-      const isTeams = state.game_mode === "teams";
       document.getElementById("lobby-view").style.display = isLobby ? "flex" : "none";
       document.getElementById("game-view").style.display = isLobby ? "none" : "flex";
       document.getElementById("log-list").innerHTML = [...state.logs].reverse().map(l => `<div class="log-item">${l}</div>`).join("");
 
       if (isLobby) {
         lastHandSig = "";
-        document.getElementById("mode-ffa").classList.toggle("active", !isTeams);
-        document.getElementById("mode-teams").classList.toggle("active", isTeams);
-        document.getElementById("teams-hint").style.display = isTeams ? "block" : "none";
-
-        const maxP = state.max_players || (isTeams ? 8 : 5);
-        const full = state.players.length >= maxP;
+        const full = state.players.length >= (state.max_players || 5);
         const humansCount = state.players.filter(p => !p.is_bot).length;
         document.getElementById("join-controls").style.display = (me || full) ? "none" : "flex";
         document.getElementById("me-joined-bar").style.display = me ? "flex" : "none";
         document.getElementById("solo-card").style.display = humansCount <= 1 ? "flex" : "none";
         if (me) document.getElementById("my-lobby-name").textContent = me.name;
-
-        const blues = state.players.filter(p => p.team === "blue").length;
-        const reds = state.players.filter(p => p.team === "red").length;
-        document.getElementById("lobby-count-lbl").textContent = isTeams
-          ? `🔵 Azul (${blues}) vs 🔴 Vermelho (${reds}) · máx ${maxP}`
-          : `Jogadores na mesa (${state.players.length}/${maxP}):`;
-
-        document.getElementById("btn-solo").textContent = isTeams
-          ? "🤖 Jogar 2x2 Sozinho (com 3 Robôs)"
-          : "🤖 Jogar Sozinho vs Máquina (2 Robôs)";
-        document.getElementById("solo-desc").innerHTML = isTeams
-          ? `<b>🔵 Sua Dupla:</b> Você + Barão Valério (🎩)<br/><b>🔴 Adversários:</b> Lady Beatriz (🎭) + Conde Marcos (🎩)`
-          : `<b>🎩 Barão Valério:</b> estrategista cauteloso, raramente blefa e conta cartas.<br/><b>🎭 Lady Beatriz:</b> ousada e blefadora, pressiona a mesa e contesta bastante.`;
-
+        document.getElementById("lobby-count").textContent = state.players.length;
         document.getElementById("btn-add-bot").disabled = full;
-        const teamsValid = isTeams ? (blues === reds && [2, 3, 4].includes(blues)) : (state.players.length >= 2);
-        const startBtn = document.getElementById("btn-start");
-        startBtn.disabled = !teamsValid;
-        startBtn.textContent = isTeams
-          ? (teamsValid ? `Iniciar ${blues}x${reds}` : "Forme 2x2, 3x3 ou 4x4 para iniciar")
-          : "Iniciar Partida";
+        document.getElementById("btn-start").disabled = state.players.length < 2;
 
         const lp = document.getElementById("lobby-players");
         lp.innerHTML = "";
         state.players.forEach(p => {
           const chip = document.createElement("div");
-          chip.className = `lobby-chip ${isTeams ? (p.team === "blue" ? "team-blue" : "team-red") : ""}`;
+          chip.className = "lobby-chip";
           const icon = p.is_bot ? (p.profile === "bluffer" ? " 🎭" : " 🎩") : "";
-          const tDot = isTeams ? (p.team === "blue" ? "🔵 " : "🔴 ") : "";
-          const nameSpan = document.createElement("span");
-          nameSpan.textContent = `${tDot}${p.name}${icon}`;
-          if (isTeams) {
-            nameSpan.style.cursor = "pointer";
-            nameSpan.onclick = () => switchTeam(p.id);
-          }
-          chip.appendChild(nameSpan);
+          chip.innerHTML = `<span>${p.name}${icon}</span>`;
           const x = document.createElement("button");
           x.textContent = "×"; x.className = "icon-btn"; x.style.padding = "2px 6px";
           x.onclick = () => kick(p.id);
@@ -770,24 +712,22 @@
         `<div class="mini-log-line ${i === recent.length - 1 ? "latest" : ""}">${line}</div>`
       ).join("");
 
-      const validEnemies = state.players.filter(p => p.alive && p.id !== myPid && !isAlly(state, me, p));
-      if (!validEnemies.some(p => p.id === selectedTargetId)) selectedTargetId = validEnemies[0]?.id || null;
+      const aliveOthers = state.players.filter(p => p.alive && p.id !== myPid);
+      if (!aliveOthers.some(p => p.id === selectedTargetId)) selectedTargetId = aliveOthers[0]?.id || null;
 
       const inReact = (state.phase === "REACTION_WINDOW" || state.phase === "BLOCK_REACTION_WINDOW");
       const og = document.getElementById("opponents-grid");
       og.innerHTML = "";
       state.players.filter(p => p.id !== myPid).forEach(p => {
-        const ally = isAlly(state, me, p);
-        const isTargeted = p.id === selectedTargetId && p.alive && !ally;
+        const isTargeted = p.id === selectedTargetId && p.alive;
         const hasPassed = inReact && p.alive && state.passed.includes(p.id);
         const botIcon = p.is_bot ? (p.profile === "bluffer" ? "🎭 " : "🎩 ") : "";
-        const teamCls = isTeams ? (p.team === "blue" ? "team-blue-card" : "team-red-card") : "";
         const div = document.createElement("div");
-        div.className = `opp-card ${teamCls} ${p.is_turn ? "turn" : ""} ${isTargeted ? "targeted" : ""} ${!p.alive ? "dead" : ""}`;
-        if (p.alive && !ally) div.onclick = () => { selectedTargetId = p.id; render(lastState); };
+        div.className = `opp-card ${p.is_turn ? "turn" : ""} ${isTargeted ? "targeted" : ""} ${!p.alive ? "dead" : ""}`;
+        if (p.alive) div.onclick = () => { selectedTargetId = p.id; render(lastState); };
         div.innerHTML = `
           <div class="opp-top">
-            <span class="opp-name">${p.is_turn ? "👑 " : ""}${isTargeted ? "🎯 " : ""}${ally ? "🤝 " : ""}${botIcon}${p.name} ${hasPassed ? "✅" : ""}</span>
+            <span class="opp-name">${p.is_turn ? "👑 " : ""}${isTargeted ? "🎯 " : ""}${botIcon}${p.name} ${hasPassed ? "✅" : ""}</span>
             ${renderCoinsHtml(p.coins)}
           </div>`;
         const row = document.createElement("div");
@@ -804,9 +744,6 @@
       if (!me) { handBox.style.display = "none"; actionsBox.style.display = "none"; return; }
       handBox.style.display = "block"; actionsBox.style.display = "block";
       document.getElementById("my-name-lbl").textContent = me.name + (me.is_turn ? " · Sua vez" : "");
-      document.getElementById("my-team-badge").innerHTML = isTeams
-        ? `<span class="team-badge ${me.team}">${me.team === "blue" ? "AZUL" : "VERMELHO"}</span>`
-        : "";
       document.getElementById("my-coins-wrap").innerHTML = renderCoinsHtml(me.coins);
 
       const mustLoseNow = state.phase === "CHOOSE_LOSE_CARD" && state.lose_player_id === myPid;
@@ -824,8 +761,8 @@
 
       const targetObj = state.players.find(p => p.id === selectedTargetId);
       document.getElementById("target-pill").innerHTML = targetObj
-        ? `Alvo selecionado: <b>🎯 ${targetObj.name}</b> (toque em outro adversário para mudar)`
-        : "Nenhum adversário vivo";
+        ? `Alvo selecionado: <b>🎯 ${targetObj.name}</b> (toque em outro jogador para mudar)`
+        : "Nenhum alvo vivo";
 
       const ag = document.getElementById("actions-grid");
       ag.innerHTML = "";
@@ -876,20 +813,16 @@
           : (state.current_player_id === myPid ? "Escolha sua ação abaixo ou blefe." : "Aguardando jogada...");
       } else if (state.phase === "REACTION_WINDOW") {
         const p = state.pending;
-        const actor = state.players.find(x => x.id === p.actor);
-        const actorName = actor?.name || "?";
+        const actorName = getPlayerName(state, p.actor);
         const targetName = p.target ? getPlayerName(state, p.target) : "";
         title.textContent = p.target
           ? `${actorName} → ${ACTION_LABELS[p.type]} em ${targetName}`
           : `${actorName} → ${ACTION_LABELS[p.type]}`;
 
-        const allyOfActor = isAlly(state, me, actor);
-        const canReact = me && me.alive && myPid !== p.actor && !allyOfActor;
+        const canReact = me && me.alive && myPid !== p.actor;
         const passed = state.passed.includes(myPid);
         if (myPid === p.actor) {
-          sub.textContent = state.game_mode === "teams" ? "Aguardando o time adversário responder..." : "Aguardando os outros jogadores responderem...";
-        } else if (allyOfActor) {
-          sub.textContent = "Jogada do seu aliado — aguardando o time adversário...";
+          sub.textContent = "Aguardando os outros jogadores aceitarem, contestarem ou bloquearem...";
         } else if (passed) {
           sub.textContent = "Você já aceitou esta jogada.";
         } else if (myPid === p.target) {
@@ -952,17 +885,11 @@
         }
       } else if (state.phase === "BLOCK_REACTION_WINDOW") {
         const p = state.pending;
-        const blocker = state.players.find(x => x.id === p.blocker);
-        const blockerName = blocker?.name || "?";
+        const blockerName = getPlayerName(state, p.blocker);
         title.textContent = `${blockerName} bloqueou com ${CHAR_NAMES[p.block_char]}!`;
-        const allyOfBlocker = isAlly(state, me, blocker);
-        const canReact = me && me.alive && myPid !== p.blocker && !allyOfBlocker;
+        const canReact = me && me.alive && myPid !== p.blocker;
         const passed = state.passed.includes(myPid);
-        if (allyOfBlocker && myPid !== p.blocker) {
-          sub.textContent = "Bloqueio do seu aliado — aguardando resposta adversária...";
-        } else {
-          sub.textContent = canReact ? (passed ? "Você já aceitou o bloqueio." : "Aceitar o bloqueio ou contestar?") : "Aguardando reação da mesa...";
-        }
+        sub.textContent = canReact ? (passed ? "Você já aceitou o bloqueio." : "Aceitar o bloqueio ou contestar?") : "Aguardando reação da mesa...";
         if (canReact && !passed) {
           const bPass = document.createElement("button");
           bPass.className = "success"; bPass.textContent = "✅ Aceitar"; bPass.onclick = doPass;
@@ -997,15 +924,9 @@
           return;
         }
       } else if (state.phase === "GAME_OVER") {
-        if (state.game_mode === "teams" && state.winner_team) {
-          const tName = state.winner_team === "blue" ? "🔵 Time Azul" : "🔴 Time Vermelho";
-          const winners = state.players.filter(p => p.team === state.winner_team).map(p => p.name).join(" & ");
-          title.textContent = `🏆 ${tName} venceu! (${winners})`;
-        } else {
-          const wName = getPlayerName(state, state.winner_id);
-          title.textContent = `🏆 ${wName} venceu a partida!`;
-        }
-        sub.textContent = state.last_event_text || "Todos os adversários foram eliminados.";
+        const wName = getPlayerName(state, state.winner_id);
+        title.textContent = `🏆 ${wName} venceu a partida!`;
+        sub.textContent = state.last_event_text || "Todos os outros jogadores foram eliminados.";
         const btn = document.createElement("button");
         btn.className = "primary full"; btn.textContent = "Jogar Novamente"; btn.onclick = resetLobby;
         row.appendChild(btn);
