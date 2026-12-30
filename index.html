@@ -50,7 +50,7 @@
     button.icon-btn { padding: 6px 9px; font-size: 12px; border-radius: 8px; }
     .app-wrap { max-width: 540px; margin: 0 auto; padding: 10px 12px calc(22px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
     .box { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
-    input[type="text"], input[type="number"] { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 12px; border-radius: 10px; font-size: 16px; }
+    input[type="text"] { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 12px; border-radius: 10px; font-size: 16px; }
     .row { display: flex; gap: 8px; align-items: center; }
     .col { display: flex; flex-direction: column; gap: 10px; }
     .lobby-players { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -63,26 +63,25 @@
     .opp-card.targeted { border-color: var(--red); background: #2c1e24; }
     .opp-card.dead { opacity: 0.42; filter: grayscale(0.8); }
     .opp-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; }
-    .opp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 105px; }
+    .opp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 112px; }
     .opp-coins { color: var(--gold); font-size: 12px; }
     .opp-cards { display: flex; gap: 6px; justify-content: center; }
-    .art-card { position: relative; width: 46px; height: 67px; border-radius: 6px; overflow: hidden; border: 1.5px solid #4c445e; background: #141218; flex-shrink: 0; }
-    .art-card.hand { width: 108px; height: 156px; border-radius: 10px; border-width: 2px; }
-    .art-card.pool { width: 72px; height: 104px; border-radius: 8px; border-width: 2px; }
+    .art-card { position: relative; width: 50px; height: 72px; border-radius: 6px; overflow: hidden; border: 1.5px solid #4c445e; background: #141218; flex-shrink: 0; }
+    .art-card.hand { width: 116px; height: 168px; border-radius: 10px; border-width: 2px; }
+    .art-card.pool { width: 78px; height: 112px; border-radius: 8px; border-width: 2px; }
     .art-card.revealed { border-color: var(--red); }
     .art-card.selectable { border-color: var(--gold); box-shadow: 0 0 14px rgba(223, 182, 92, 0.5); }
     .art-card.selected { border-color: var(--green); box-shadow: 0 0 14px rgba(63, 166, 104, 0.65); transform: translateY(-4px); }
     .art-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .art-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; padding: 3px; font-weight: 800; font-size: 10px; color: var(--gold); }
-    .art-card.hand .art-fallback { font-size: 13px; }
+    .art-card.hand .art-fallback { font-size: 14px; }
     .dead-tag { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(185, 32, 32, 0.92); color: #fff; font-size: 9px; font-weight: 800; text-align: center; padding: 2px 0; }
     .banner { background: linear-gradient(135deg, #2b2338, #1f1a28); border: 1.5px solid var(--gold-dim); border-radius: 14px; padding: 12px; }
     .banner-title { font-size: 15px; font-weight: 800; color: var(--gold); margin-bottom: 4px; }
     .banner-sub { font-size: 13px; color: #ddd6e8; line-height: 1.35; }
+    .wait-pill { margin-top: 8px; font-size: 12px; color: var(--gold); font-weight: 600; }
     .react-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .react-btns button.full { grid-column: span 2; }
-    .timer-bar { height: 5px; background: #121016; border-radius: 4px; overflow: hidden; margin-top: 10px; }
-    .timer-fill { height: 100%; background: var(--gold); transition: width 0.2s linear; }
     .hand-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .hand-cards { display: flex; justify-content: center; gap: 16px; }
     .target-pill { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 8px; }
@@ -113,11 +112,11 @@
 
   <div class="app-wrap">
     <div class="warn-assets" id="assets-warning">
-      Falta colocar sua foto como <b>assets/mesa.jpg</b> para mostrar as ilustrações reais.
+      Coloque em <b>assets/</b> as 6 cartas (<b>verso, duque, capitao, assassino, condessa, embaixador</b>) em PNG ou JPG.
     </div>
 
     <section class="box col" id="lobby-view">
-      <div style="font-size:17px; font-weight:800; color:var(--gold);">Mesa de Coup (3–10 jogadores)</div>
+      <div style="font-size:17px; font-weight:800; color:var(--gold);">Mesa de Coup (até 5 jogadores)</div>
       <div id="join-controls" class="col">
         <input type="text" id="player-name" placeholder="Seu nome (ex: João)" maxlength="16" />
         <button class="primary" onclick="joinGame()">Entrar na Partida</button>
@@ -127,15 +126,11 @@
         <button class="icon-btn" onclick="leaveLobby()">Sair</button>
       </div>
       <div>
-        <div style="font-size:12px; color:var(--muted);">Jogadores na sala (<span id="lobby-count">0</span>):</div>
+        <div class="row" style="justify-content:space-between;">
+          <span style="font-size:12px; color:var(--muted);">Jogadores na sala (<span id="lobby-count">0</span>/5):</span>
+          <button class="icon-btn" id="btn-add-bot" onclick="addBot()">+ Bot</button>
+        </div>
         <div class="lobby-players" id="lobby-players"></div>
-      </div>
-      <div class="row">
-        <label style="font-size:13px; flex:1;">
-          Timer reação (seg):
-          <input type="number" id="react-sec" value="12" min="0" max="60" style="width:72px; padding:7px; margin-left:6px;" />
-        </label>
-        <button class="icon-btn" onclick="addBot()">+ Bot</button>
       </div>
       <button class="success" id="btn-start" onclick="startGame()" style="padding:13px; font-size:15px;">Iniciar Partida</button>
       <div class="share-box" id="share-box">
@@ -268,15 +263,18 @@
     function openSheet(id) { document.getElementById(id).classList.add("open"); }
     function closeSheet(id) { document.getElementById(id).classList.remove("open"); }
 
-    function loadAssets() {
-      const keys = Object.keys(cardImages);
-      let missing = 0;
-      keys.forEach((k) => {
-        const img = new Image();
-        img.onload = () => { cardImages[k] = `/assets/${k}.jpg`; };
-        img.onerror = () => { missing++; if (missing === keys.length) loadFromMesa(); };
-        img.src = `/assets/${k}.jpg`;
-      });
+    async function loadAssets() {
+      try {
+        const res = await fetch("/api/assets");
+        const found = await res.json();
+        Object.keys(cardImages).forEach((k) => {
+          if (found[k]) cardImages[k] = found[k];
+        });
+        const missingSome = Object.values(cardImages).some(v => !v);
+        if (missingSome) loadFromMesa();
+      } catch (_) {
+        loadFromMesa();
+      }
     }
 
     function loadFromMesa() {
@@ -285,6 +283,7 @@
         const canvas = document.createElement("canvas");
         const ctx = canvas.getContext("2d");
         Object.entries(MESA_CROPS).forEach(([k, [rx, ry, rw, rh]]) => {
+          if (cardImages[k]) return;
           const sx = Math.round(mesa.width * rx);
           const sy = Math.round(mesa.height * ry);
           const sw = Math.round(mesa.width * rw);
@@ -295,7 +294,11 @@
           cardImages[k] = canvas.toDataURL("image/jpeg", 0.92);
         });
       };
-      mesa.onerror = () => { document.getElementById("assets-warning").style.display = "block"; };
+      mesa.onerror = () => {
+        if (Object.values(cardImages).every(v => !v)) {
+          document.getElementById("assets-warning").style.display = "block";
+        }
+      };
       mesa.src = "/assets/mesa.jpg";
     }
 
@@ -334,11 +337,7 @@
       poll();
     }
 
-    async function startGame() {
-      const sec = parseInt(document.getElementById("react-sec").value || "12", 10);
-      await api("/api/start", { reaction_seconds: sec });
-      poll();
-    }
+    async function startGame() { await api("/api/start", {}); poll(); }
 
     async function resetLobby() {
       if (confirm("Voltar todos para o Lobby?")) {
@@ -367,13 +366,10 @@
       poll();
     }
 
-    function getShareUrl(state) {
-      if (location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return location.origin;
-      return (state?.lan_urls && state.lan_urls[0]) || location.origin;
-    }
+    function getShareUrl() { return location.origin; }
 
     async function shareLink() {
-      const url = getShareUrl(lastState);
+      const url = getShareUrl();
       if (navigator.share) {
         try { await navigator.share({ title: "Coup", text: "Entre na mesa de Coup!", url }); return; } catch (_) {}
       }
@@ -381,7 +377,7 @@
     }
 
     async function copyLink() {
-      const url = getShareUrl(lastState);
+      const url = getShareUrl();
       try { await navigator.clipboard.writeText(url); alert("Link copiado:\n" + url); }
       catch (_) { prompt("Copie o link:", url); }
     }
@@ -445,10 +441,12 @@
       document.getElementById("log-list").innerHTML = [...state.logs].reverse().map(l => `<div class="log-item">${l}</div>`).join("");
 
       if (isLobby) {
-        document.getElementById("join-controls").style.display = me ? "none" : "flex";
+        const full = state.players.length >= (state.max_players || 5);
+        document.getElementById("join-controls").style.display = (me || full) ? "none" : "flex";
         document.getElementById("me-joined-bar").style.display = me ? "flex" : "none";
         if (me) document.getElementById("my-lobby-name").textContent = me.name;
         document.getElementById("lobby-count").textContent = state.players.length;
+        document.getElementById("btn-add-bot").disabled = full;
         document.getElementById("btn-start").disabled = state.players.length < 2;
 
         const lp = document.getElementById("lobby-players");
@@ -464,7 +462,7 @@
           lp.appendChild(chip);
         });
 
-        const sUrl = getShareUrl(state);
+        const sUrl = getShareUrl();
         document.getElementById("share-url-txt").textContent = sUrl;
         const qr = document.getElementById("qr-img");
         const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(sUrl)}`;
@@ -480,16 +478,18 @@
       const aliveOthers = state.players.filter(p => p.alive && p.id !== myPid);
       if (!aliveOthers.some(p => p.id === selectedTargetId)) selectedTargetId = aliveOthers[0]?.id || null;
 
+      const inReact = (state.phase === "REACTION_WINDOW" || state.phase === "BLOCK_REACTION_WINDOW");
       const og = document.getElementById("opponents-grid");
       og.innerHTML = "";
       state.players.filter(p => p.id !== myPid).forEach(p => {
         const isTargeted = p.id === selectedTargetId && p.alive;
+        const hasPassed = inReact && p.alive && state.passed.includes(p.id);
         const div = document.createElement("div");
         div.className = `opp-card ${p.is_turn ? "turn" : ""} ${isTargeted ? "targeted" : ""} ${!p.alive ? "dead" : ""}`;
         if (p.alive) div.onclick = () => { selectedTargetId = p.id; render(lastState); };
         div.innerHTML = `
           <div class="opp-top">
-            <span class="opp-name">${p.is_turn ? "👑 " : ""}${isTargeted ? "🎯 " : ""}${p.name}</span>
+            <span class="opp-name">${p.is_turn ? "👑 " : ""}${isTargeted ? "🎯 " : ""}${p.name} ${hasPassed ? "✅" : ""}</span>
             <span class="opp-coins">🪙 ${p.coins}</span>
           </div>`;
         const row = document.createElement("div");
@@ -565,7 +565,7 @@
         title.textContent = `${actorName} → ${ACTION_LABELS[p.type]}${targetTxt}`;
         const canReact = me && me.alive && myPid !== p.actor;
         const passed = state.passed.includes(myPid);
-        sub.textContent = canReact ? (passed ? "Você aceitou. Aguardando os demais..." : "Vai aceitar, contestar ou bloquear?") : "Aguardando reação da mesa...";
+        sub.textContent = canReact ? (passed ? "Você já aceitou." : "Blefe ou verdade? Aceitar, contestar ou bloquear?") : "Aguardando a mesa decidir...";
 
         if (canReact && !passed) {
           const bPass = document.createElement("button");
@@ -620,7 +620,7 @@
         title.textContent = `${blockerName} bloqueou com ${CHAR_NAMES[p.block_char]}!`;
         const canReact = me && me.alive && myPid !== p.blocker;
         const passed = state.passed.includes(myPid);
-        sub.textContent = canReact ? (passed ? "Você aceitou o bloqueio..." : "Aceitar bloqueio ou contestar?") : "Aguardando reação da mesa...";
+        sub.textContent = canReact ? (passed ? "Você já aceitou o bloqueio." : "Aceitar bloqueio ou contestar?") : "Aguardando reação da mesa...";
         if (canReact && !passed) {
           const bPass = document.createElement("button");
           bPass.className = "success"; bPass.textContent = "✅ Aceitar"; bPass.onclick = doPass;
@@ -661,14 +661,13 @@
       }
 
       b.appendChild(title); b.appendChild(sub);
-      if (row.children.length) b.appendChild(row);
-      if (state.remaining_time !== null && state.reaction_seconds > 0) {
-        const pct = Math.max(0, Math.min(100, (state.remaining_time / state.reaction_seconds) * 100));
-        const bar = document.createElement("div");
-        bar.className = "timer-bar";
-        bar.innerHTML = `<div class="timer-fill" style="width:${pct}%"></div>`;
-        b.appendChild(bar);
+      if (state.waiting_for && state.waiting_for.length) {
+        const wp = document.createElement("div");
+        wp.className = "wait-pill";
+        wp.textContent = `⏳ Falta responder: ${state.waiting_for.join(", ")}`;
+        b.appendChild(wp);
       }
+      if (row.children.length) b.appendChild(row);
     }
 
     async function poll() {
