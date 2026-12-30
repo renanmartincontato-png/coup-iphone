@@ -72,7 +72,7 @@ BOT_PROFILES = [
 
 def normalize_key(name):
     s = os.path.splitext(name)[0].lower().strip()
-    return (
+    s = (
         s.replace("ã", "a")
         .replace("á", "a")
         .replace("é", "e")
@@ -80,21 +80,23 @@ def normalize_key(name):
         .replace("ó", "o")
         .replace("ú", "u")
     )
+    return s.replace(" media", "").strip()
 
 
 def find_card_assets():
     wanted = {"verso", "duque", "capitao", "assassino", "condessa", "embaixador"}
     found = {}
-    exts = (".webp", ".png", ".jpg", ".jpeg")
-    for folder in (ASSETS_DIR, BASE_DIR):
-        if not os.path.isdir(folder):
-            continue
-        for fname in sorted(os.listdir(folder)):
-            if not fname.lower().endswith(exts):
+    exts = (".webp", ".jpg", ".jpeg", ".png")
+    for ext in exts:
+        for folder in (ASSETS_DIR, BASE_DIR):
+            if not os.path.isdir(folder):
                 continue
-            key = normalize_key(fname)
-            if key in wanted and key not in found:
-                found[key] = "/assets/" + urllib.parse.quote(fname)
+            for fname in sorted(os.listdir(folder)):
+                if not fname.lower().endswith(ext):
+                    continue
+                key = normalize_key(fname)
+                if key in wanted and key not in found:
+                    found[key] = "/assets/" + urllib.parse.quote(fname)
     return found
 
 
