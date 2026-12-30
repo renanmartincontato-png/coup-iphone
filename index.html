@@ -1,1108 +1,1121 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Coup" />
-  <title>Coup</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --table-dark: #101720;
-      --table-card: #1f2a3a;
-      --table-border: #334358;
-      --parchment: #f4efe3;
-      --parchment-2: #e7decb;
-      --parchment-border: #c4b597;
-      --ink: #1e1b20;
-      --ink-muted: #5d5549;
-      --teal: #9bc3bd;
-      --teal-deep: #5e8d86;
-      --emerald: #2c6b40;
-      --crimson: #9b2a2d;
-      --gold: #cfa13c;
-      --duque: #8e2430;
-      --capitao: #2c5170;
-      --assassino: #242129;
-      --embaixador: #856f22;
-      --condessa: #af3838;
-      --flourish: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cpath d='M2 14 C2 6 6 2 14 2 M6 10 C6 7 8 6 11 6 M2 2 L7 7' fill='none' stroke='%23231f24' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='4' r='1.3' fill='%23231f24'/%3E%3Ccircle cx='4' cy='16' r='1.3' fill='%23231f24'/%3E%3C/svg%3E");
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-    html, body {
-      margin: 0; padding: 0; min-height: 100dvh;
-      background: radial-gradient(ellipse at top, #233143 0%, var(--table-dark) 75%);
-      color: #f3eee3;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-      overscroll-behavior-y: contain;
-    }
-    .serif { font-family: "Cinzel", "Cormorant Garamond", Georgia, serif; }
+import http.server
+import json
+import os
+import random
+import threading
+import time
+import urllib.parse
+import uuid
 
-    header {
-      position: sticky; top: 0; z-index: 30;
-      display: flex; justify-content: space-between; align-items: center;
-      padding: max(10px, env(safe-area-inset-top)) 12px 10px;
-      background: rgba(14, 20, 29, 0.92);
-      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--table-border);
-    }
-    .brand {
-      font-family: "Cinzel", Georgia, serif;
-      font-size: 20px; font-weight: 800; letter-spacing: 3px;
-      color: var(--parchment);
-      text-shadow: 0 1px 0 #000, 0 0 12px rgba(44, 107, 64, 0.6);
-    }
-    .brand span { color: #54a86e; }
-    .hdr-btns { display: flex; gap: 6px; align-items: center; }
-    .pill { background: var(--table-card); border: 1px solid var(--table-border); padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--parchment); }
+PORT = int(os.environ.get("PORT", 8080))
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+ASSETS_DIR = os.path.join(BASE_DIR, "assets")
+MAX_PLAYERS = 5
 
-    button {
-      background: var(--table-card); color: var(--parchment);
-      border: 1px solid var(--table-border); padding: 10px 12px; border-radius: 10px;
-      font-size: 14px; font-weight: 600; cursor: pointer; transition: transform 0.12s, opacity 0.12s;
-    }
-    button:active:not(:disabled) { transform: scale(0.96); opacity: 0.9; }
-    button:disabled { opacity: 0.35; }
-    button.primary { background: var(--emerald); color: #fff; border-color: #215230; }
-    button.solo-btn { background: linear-gradient(135deg, #2c5170, #1f3950); color: #fff; border-color: #182c3d; }
-    button.gold-btn { background: linear-gradient(135deg, #d8ab43, #a87e22); color: #191408; border-color: #8a6414; font-weight: 800; }
-    button.danger { background: var(--crimson); border-color: #771f22; color: #fff; }
-    button.success { background: var(--emerald); border-color: #215230; color: #fff; }
-    button.info { background: var(--capitao); border-color: #213e56; color: #fff; }
-    button.icon-btn { padding: 6px 9px; font-size: 12px; border-radius: 8px; }
+CHARACTERS = ["duque", "capitao", "assassino", "condessa", "embaixador"]
+CHAR_NAMES = {
+    "duque": "Duque",
+    "capitao": "Capitão",
+    "assassino": "Assassino",
+    "condessa": "Condessa",
+    "embaixador": "Embaixador",
+}
 
-    .app-wrap { max-width: 540px; margin: 0 auto; padding: 10px 10px calc(26px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+ACTION_META = {
+    "INCOME": {"label": "Renda", "claim": None, "blockers": [], "target": False},
+    "FOREIGN_AID": {"label": "Ajuda Externa", "claim": None, "blockers": ["duque"], "target": False},
+    "COUP": {"label": "Golpe de Estado", "claim": None, "blockers": [], "target": True},
+    "TAX": {"label": "Taxas (Duque)", "claim": "duque", "blockers": [], "target": False},
+    "STEAL": {"label": "Extorquir (Capitão)", "claim": "capitao", "blockers": ["capitao", "embaixador"], "target": True},
+    "ASSASSINATE": {"label": "Assassinar (Assassino)", "claim": "assassino", "blockers": ["condessa"], "target": True},
+    "EXCHANGE": {"label": "Trocar (Embaixador)", "claim": "embaixador", "blockers": [], "target": False},
+}
 
-    .parchment-box {
-      position: relative;
-      background: linear-gradient(165deg, #f7f3e8 0%, var(--parchment) 55%, var(--parchment-2) 100%);
-      color: var(--ink);
-      border: 2px solid #2b262a;
-      border-radius: 14px;
-      padding: 16px 14px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 3px rgba(196, 181, 151, 0.35);
-    }
-    #banner.parchment-box {
-      min-height: 146px;
-      padding: 20px 16px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-    .parchment-box.highlight-ack {
-      border: 2.5px solid var(--gold);
-      box-shadow: 0 0 28px rgba(207, 161, 60, 0.52), 0 8px 24px rgba(0,0,0,0.55);
-    }
-    .parchment-box.highlight-challenge {
-      border: 2.5px solid var(--crimson);
-      box-shadow: 0 0 28px rgba(155, 42, 45, 0.55), 0 8px 24px rgba(0,0,0,0.55);
-    }
-    .parchment-box::before, .parchment-box::after {
-      content: ""; position: absolute; width: 26px; height: 26px; pointer-events: none;
-      background-image: var(--flourish); background-size: contain; background-repeat: no-repeat; opacity: 0.72;
-    }
-    .parchment-box::before { top: 6px; left: 6px; }
-    .parchment-box::after { top: 6px; right: 6px; transform: scaleX(-1); }
+BOT_PROFILES = [
+    {"name": "Barão Valério", "profile": "strategist"},
+    {"name": "Lady Beatriz", "profile": "bluffer"},
+    {"name": "Conde Marcos", "profile": "strategist"},
+    {"name": "Duquesa Sofia", "profile": "bluffer"},
+]
 
-    .dark-box {
-      background: linear-gradient(180deg, var(--table-card), #18212e);
-      border: 1px solid var(--table-border);
-      border-radius: 14px;
-      padding: 12px 10px;
-      box-shadow: 0 6px 18px rgba(0,0,0,0.35);
-    }
 
-    input[type="text"] {
-      width: 100%; background: #fffdf8; color: var(--ink);
-      border: 1.5px solid var(--parchment-border); padding: 12px; border-radius: 10px; font-size: 16px;
-    }
-    .row { display: flex; gap: 8px; align-items: center; }
-    .col { display: flex; flex-direction: column; gap: 10px; }
+def normalize_key(name):
+    s = os.path.splitext(name)[0].lower().strip()
+    return (
+        s.replace("ã", "a")
+        .replace("á", "a")
+        .replace("é", "e")
+        .replace("í", "i")
+        .replace("ó", "o")
+        .replace("ú", "u")
+    )
 
-    .lobby-players { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
-    .lobby-chip {
-      display: flex; align-items: center; gap: 6px;
-      background: #fffdf8; color: var(--ink); border: 1.5px solid var(--parchment-border);
-      padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
-    }
-    .lobby-chip button { background: #e8dfd0; color: var(--ink); border-color: var(--parchment-border); }
 
-    .solo-card {
-      background: rgba(44, 81, 112, 0.12);
-      border: 1.5px solid rgba(44, 81, 112, 0.35);
-      border-radius: 12px; padding: 10px;
-      display: flex; flex-direction: column; gap: 7px;
-    }
-    .bot-desc { font-size: 11.5px; color: var(--ink-muted); line-height: 1.4; }
+def find_card_assets():
+    wanted = {"verso", "duque", "capitao", "assassino", "condessa", "embaixador"}
+    found = {}
+    exts = (".png", ".jpg", ".jpeg", ".webp")
+    for folder in (ASSETS_DIR, BASE_DIR):
+        if not os.path.isdir(folder):
+            continue
+        for fname in sorted(os.listdir(folder)):
+            if not fname.lower().endswith(exts):
+                continue
+            key = normalize_key(fname)
+            if key in wanted and key not in found:
+                found[key] = "/assets/" + urllib.parse.quote(fname)
+    return found
 
-    .share-box {
-      background: rgba(155, 195, 189, 0.25);
-      border: 1.5px dashed var(--teal-deep);
-      border-radius: 12px; padding: 10px; text-align: center; font-size: 12px; color: var(--ink-muted);
-    }
-    .share-box img { display: block; margin: 8px auto 0; border-radius: 8px; background: #fff; padding: 6px; border: 1px solid var(--parchment-border); }
 
-    .opponents-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .opp-card {
-      background: linear-gradient(180deg, #212d3d, #192230);
-      border: 2px solid var(--table-border);
-      border-radius: 12px; padding: 7px; display: flex; flex-direction: column; gap: 6px;
-      transition: border-color 0.2s, box-shadow 0.2s;
-    }
-    .opp-card.turn { border-color: var(--gold); box-shadow: 0 0 14px rgba(207, 161, 60, 0.35); }
-    .opp-card.targeted { border-color: var(--crimson); background: linear-gradient(180deg, #321e26, #25171d); }
-    .opp-card.dead { opacity: 0.42; filter: grayscale(0.85); }
-    .opp-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; }
-    .opp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 105px; }
-    .opp-cards { display: flex; gap: 5px; justify-content: center; }
+class CoupGame:
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.players = []
+        self.deck = []
+        self.phase = "LOBBY"
+        self.turn_idx = 0
+        self.pending = None
+        self.challenge_ctx = None
+        self.lose_ctx = None
+        self.event_ctx = None
+        self.last_event_text = ""
+        self.exchange_pool = []
+        self.passed = set()
+        self.logs = []
+        self.winner_id = None
+        self.bot_next_act = 0
 
-    .coins-wrap { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
-    .coin {
-      width: 17px; height: 17px; border-radius: 50%;
-      display: inline-flex; align-items: center; justify-content: center;
-      font-family: "Cinzel", Georgia, serif; font-size: 9px; font-weight: 800;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.5);
-    }
-    .coin.gold { background: radial-gradient(circle at 30% 30%, #f5d87d, #c6962c 75%); color: #473207; border: 1px solid #8a6414; }
-    .coin.silver { background: radial-gradient(circle at 30% 30%, #f0f2f5, #9da5b0 80%); color: #2b3038; border: 1px solid #6b727d; }
-    .coin-total { font-size: 12px; font-weight: 800; color: #f5d87d; margin-left: 2px; }
+    def log(self, msg):
+        ts = time.strftime("%H:%M")
+        self.logs.append(f"[{ts}] {msg}")
+        if len(self.logs) > 80:
+            self.logs = self.logs[-80:]
 
-    .art-card {
-      position: relative;
-      width: clamp(66px, 18.5vw, 96px);
-      aspect-ratio: 52 / 75;
-      border-radius: 8px; overflow: hidden;
-      border: 2px solid #dcd3bf; background: var(--parchment); flex-shrink: 0;
-      box-shadow: 0 3px 9px rgba(0,0,0,0.48);
-    }
-    .art-card.hand { width: 100%; height: 100%; border-radius: 12px; border-width: 2.5px; }
-    .art-card.pool { width: clamp(92px, 24vw, 120px); aspect-ratio: 52 / 75; border-radius: 10px; border-width: 2px; }
-    .art-card.revealed { border-color: var(--crimson); }
-    .art-card.selectable { border-color: var(--gold); box-shadow: 0 0 18px rgba(207, 161, 60, 0.85); cursor: pointer; }
-    .art-card.prove-glow { border-color: #54a86e; box-shadow: 0 0 22px rgba(84, 168, 110, 0.95); cursor: pointer; }
-    .art-card.selected { border-color: var(--emerald); box-shadow: 0 0 16px rgba(44, 107, 64, 0.85); transform: translateY(-5px); }
-    .art-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .art-fallback {
-      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;
-      padding: 4px; font-family: "Cinzel", Georgia, serif; font-weight: 800; font-size: 11px; color: var(--ink);
-      background: linear-gradient(180deg, var(--parchment) 70%, var(--teal) 100%);
-    }
-    .art-card.hand .art-fallback { font-size: 16px; }
+    def get_player(self, pid):
+        for p in self.players:
+            if p["id"] == pid:
+                return p
+        return None
 
-    .dead-tag {
-      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-14deg);
-      background: rgba(155, 42, 45, 0.92); color: #fff8f0;
-      border: 1.5px solid #fff8f0; border-radius: 4px;
-      font-family: "Cinzel", Georgia, serif; font-size: 10px; font-weight: 800; letter-spacing: 0.8px;
-      padding: 3px 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.45); pointer-events: none;
-    }
-    .art-card.hand .dead-tag { font-size: 14px; padding: 4px 10px; border-width: 2px; }
+    def alive_players(self):
+        return [p for p in self.players if p["alive"]]
 
-    .flip-wrap {
-      width: clamp(138px, 40vw, 186px);
-      aspect-ratio: 52 / 75;
-      perspective: 900px; -webkit-perspective: 900px;
-    }
-    .flip-inner {
-      position: relative; width: 100%; height: 100%;
-      transition: transform 0.48s cubic-bezier(.22,.61,.36,1);
-      transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
-    }
-    .flip-wrap.flipped .flip-inner { transform: rotateY(180deg); }
-    .flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-    .flip-back { transform: rotateY(180deg); }
+    def alive_humans(self):
+        return [p for p in self.players if p["alive"] and not p["is_bot"]]
 
-    .banner-title { font-family: "Cinzel", Georgia, serif; font-size: 20px; line-height: 1.25; font-weight: 800; color: var(--crimson); margin-bottom: 8px; text-align: center; }
-    .banner-sub { font-size: 16px; color: var(--ink); line-height: 1.45; text-align: center; font-weight: 600; }
-    .wait-pill {
-      margin-top: 11px; padding: 8px 12px; border-radius: 9px;
-      background: rgba(155, 195, 189, 0.45); border: 1px solid var(--teal-deep);
-      font-size: 13.5px; color: #15332f; font-weight: 700; text-align: center;
-    }
-    .react-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 14px; }
-    .react-btns button { font-size: 15.5px; padding: 13px 10px; }
-    .react-btns button.full { grid-column: span 2; font-size: 16px; padding: 14px; }
+    def has_bots(self):
+        return any(p["is_bot"] for p in self.players)
 
-    .mini-log {
-      background: rgba(16, 23, 32, 0.78);
-      border: 1px solid var(--table-border);
-      border-radius: 10px;
-      padding: 8px 11px;
-      display: flex; flex-direction: column; gap: 4px;
-    }
-    .mini-log-line { font-size: 12.5px; color: #9fb0c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mini-log-line.latest { color: #f4efe3; font-weight: 700; }
+    def current_player(self):
+        if not self.players:
+            return None
+        return self.players[self.turn_idx % len(self.players)]
 
-    .hand-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .hand-cards { display: flex; justify-content: center; gap: 12px; }
+    def add_player(self, name, is_bot=False, profile=None):
+        with self.lock:
+            if self.phase != "LOBBY":
+                return None, "Partida já está em andamento."
+            if len(self.players) >= MAX_PLAYERS:
+                return None, f"Limite máximo de {MAX_PLAYERS} jogadores."
+            if is_bot and not profile:
+                used = {p["name"] for p in self.players}
+                pick = next((b for b in BOT_PROFILES if b["name"] not in used), BOT_PROFILES[0])
+                name = pick["name"]
+                profile = pick["profile"]
+            clean_name = (name or "Jogador").strip()[:18]
+            pid = str(uuid.uuid4())[:8]
+            self.players.append({
+                "id": pid,
+                "name": clean_name,
+                "is_bot": is_bot,
+                "profile": profile,
+                "coins": 2,
+                "cards": [],
+                "alive": True,
+            })
+            self.log(f"{clean_name} entrou na mesa.")
+            return pid, None
 
-    /* BARRA LATERAL SUSPENSA EM ELIPSES */
-    .floating-actions {
-      position: fixed;
-      right: 8px;
-      bottom: max(14px, env(safe-area-inset-bottom));
-      z-index: 45;
-      display: none;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 7px;
-      pointer-events: none;
-    }
-    .floating-actions.visible { display: flex; }
-    .floating-actions > * { pointer-events: auto; }
+    def start_solo(self, human_name):
+        with self.lock:
+            if self.phase != "LOBBY":
+                return None, "Partida já está em andamento. Reinicie a mesa no Log."
+            humans = [p for p in self.players if not p["is_bot"]]
+            if len(humans) > 1:
+                return None, "Há outros jogadores humanos no Lobby."
+            self.players = [p for p in self.players if not p["is_bot"]]
+            if humans:
+                pid = humans[0]["id"]
+                if human_name and human_name.strip():
+                    humans[0]["name"] = human_name.strip()[:18]
+            else:
+                pid, err = self.add_player(human_name or "Você", is_bot=False)
+                if err:
+                    return None, err
 
-    .float-target {
-      background: rgba(16, 23, 32, 0.92);
-      border: 1.5px solid var(--crimson);
-      color: #ffd7da;
-      padding: 6px 11px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 700;
-      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.55);
-      white-space: nowrap;
-    }
-    .ellipse-btn {
-      width: 136px;
-      border-radius: 999px;
-      padding: 10px 13px;
-      font-size: 13px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px;
-      box-shadow: 0 5px 14px rgba(0,0,0,0.55);
-      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-      border-width: 1.5px;
-    }
-    .ellipse-btn .e-sub { font-size: 11px; opacity: 0.88; font-weight: 700; }
-    .float-collapse {
-      background: rgba(16, 23, 32, 0.9);
-      border: 1px solid var(--table-border);
-      color: var(--parchment);
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 700;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-    }
+            self.add_player("Barão Valério", is_bot=True, profile="strategist")
+            self.add_player("Lady Beatriz", is_bot=True, profile="bluffer")
+            ok, err = self.start_game()
+            if not ok:
+                return None, err
+            return pid, None
 
-    .act-geral { background: rgba(38, 52, 69, 0.94); border-color: var(--teal); color: #f4efe3; }
-    .act-duque { background: rgba(122, 31, 41, 0.94); border-color: #e26472; color: #fff; }
-    .act-capitao { background: rgba(35, 67, 94, 0.94); border-color: #6bb2ea; color: #fff; }
-    .act-assassino { background: rgba(31, 28, 36, 0.95); border-color: #a9a2b8; color: #fff; }
-    .act-embaixador { background: rgba(107, 89, 26, 0.94); border-color: #e6c35c; color: #fff; }
-    .act-coup { background: rgba(155, 42, 45, 0.96); border-color: #ff999b; color: #fff; }
+    def remove_player(self, pid):
+        with self.lock:
+            if self.phase != "LOBBY":
+                return False, "Só é possível remover no lobby."
+            p = self.get_player(pid)
+            if p:
+                self.players = [x for x in self.players if x["id"] != pid]
+                self.log(f"{p['name']} saiu da mesa.")
+                return True, None
+            return False, "Jogador não encontrado."
 
-    .modal-bg { position: fixed; inset: 0; background: rgba(6, 10, 15, 0.8); display: none; align-items: flex-end; justify-content: center; z-index: 60; }
-    .modal-bg.open { display: flex; }
-    .sheet {
-      position: relative;
-      background: linear-gradient(165deg, #f7f3e8 0%, var(--parchment) 60%, var(--parchment-2) 100%);
-      color: var(--ink);
-      border-top: 3px solid #2b262a;
-      border-radius: 18px 18px 0 0;
-      width: 100%; max-width: 540px; max-height: 84dvh; overflow-y: auto;
-      padding: 18px 16px calc(22px + env(safe-area-inset-bottom));
-    }
-    .sheet h3 { font-family: "Cinzel", Georgia, serif; margin: 0 0 12px; color: var(--crimson); text-align: center; font-size: 18px; }
-    .rule-item { font-size: 13.5px; padding: 8px 0; border-bottom: 1px solid var(--parchment-border); line-height: 1.4; }
-    .rule-duque { color: var(--duque); font-weight: 800; }
-    .rule-capitao { color: var(--capitao); font-weight: 800; }
-    .rule-assassino { color: var(--assassino); font-weight: 800; }
-    .rule-condessa { color: var(--condessa); font-weight: 800; }
-    .rule-embaixador { color: var(--embaixador); font-weight: 800; }
-    .log-item { font-size: 12px; padding: 7px 9px; background: #fffdf8; color: var(--ink); border-radius: 8px; margin-bottom: 6px; border: 1px solid var(--parchment-border); border-left: 4px solid var(--teal-deep); }
-    .warn-assets { background: rgba(207, 161, 60, 0.2); border: 1px solid var(--gold); padding: 8px 10px; border-radius: 10px; font-size: 12px; display: none; }
-  </style>
-</head>
-<body>
-  <header>
-    <div class="brand">CO<span>U</span>P</div>
-    <div class="hdr-btns">
-      <span class="pill" id="pill-deck">🃏 0</span>
-      <button class="icon-btn" id="btn-sound" onclick="toggleSound()">🔔</button>
-      <button class="icon-btn" onclick="openSheet('log-modal')">📋 Log</button>
-      <button class="icon-btn" onclick="openSheet('rules-modal')">📜 Regras</button>
-    </div>
-  </header>
+    def reset_to_lobby(self):
+        with self.lock:
+            self.phase = "LOBBY"
+            self.deck = []
+            self.pending = None
+            self.challenge_ctx = None
+            self.lose_ctx = None
+            self.event_ctx = None
+            self.last_event_text = ""
+            self.exchange_pool = []
+            self.passed = set()
+            self.winner_id = None
+            for p in self.players:
+                p["coins"] = 2
+                p["cards"] = []
+                p["alive"] = True
+            self.log("Partida reiniciada para o Lobby.")
 
-  <div class="app-wrap">
-    <div class="warn-assets" id="assets-warning">
-      Coloque em <b>assets/</b> as 6 cartas (<b>verso, duque, capitao, assassino, condessa, embaixador</b>) em PNG ou JPG.
-    </div>
+    def start_game(self):
+        with self.lock:
+            n = len(self.players)
+            if n < 2:
+                return False, "Precisa de pelo menos 2 jogadores."
+            self.deck = []
+            for c in CHARACTERS:
+                self.deck.extend([c] * 3)
+            random.shuffle(self.deck)
 
-    <section class="parchment-box col" id="lobby-view">
-      <div class="serif" style="font-size:18px; font-weight:800; color:var(--crimson); text-align:center;">A Corte — Até 5 Jogadores</div>
+            for p in self.players:
+                p["coins"] = 2
+                p["alive"] = True
+                p["cards"] = [
+                    {"char": self.deck.pop(), "revealed": False},
+                    {"char": self.deck.pop(), "revealed": False},
+                ]
 
-      <div id="join-controls" class="col">
-        <input type="text" id="player-name" placeholder="Seu nome (ex: Renan)" maxlength="16" />
-        <button class="primary" onclick="joinGame()">Entrar com Amigos</button>
-      </div>
+            self.turn_idx = random.randrange(len(self.players))
+            self.phase = "TURN_ACTION"
+            self.pending = None
+            self.challenge_ctx = None
+            self.lose_ctx = None
+            self.event_ctx = None
+            self.last_event_text = ""
+            self.exchange_pool = []
+            self.passed = set()
+            self.winner_id = None
+            self.logs = []
+            self.log(f"Jogo iniciado ({n} jogadores, 15 cartas — 3x cada).")
+            self.log(f"Vez de {self.current_player()['name']}.")
+            self.bot_next_act = time.time() + 2.0
+            return True, None
 
-      <div id="me-joined-bar" style="display:none;" class="row">
-        <span style="flex:1; font-size:13px;">Conectado como <b id="my-lobby-name" style="color:var(--emerald)"></b></span>
-        <button class="icon-btn" onclick="leaveLobby()" style="background:#fffdf8; color:var(--ink); border-color:var(--parchment-border);">Sair</button>
-      </div>
+    def _check_winner(self):
+        alive = self.alive_players()
+        if len(alive) == 1:
+            self.winner_id = alive[0]["id"]
+            self.phase = "GAME_OVER"
+            self.event_ctx = None
+            self.challenge_ctx = None
+            self.log(f"🏆 {alive[0]['name']} venceu o Coup!")
+            return True
+        return False
 
-      <div class="solo-card" id="solo-card">
-        <button class="solo-btn" onclick="startSolo()">🤖 Jogar Sozinho vs Máquina (2 Robôs)</button>
-        <div class="bot-desc">
-          <b>🎩 Barão Valério:</b> estrategista cauteloso, raramente blefa e conta cartas.<br/>
-          <b>🎭 Lady Beatriz:</b> ousada e blefadora, pressiona a mesa e contesta bastante.
-        </div>
-      </div>
-
-      <div>
-        <div class="row" style="justify-content:space-between;">
-          <span style="font-size:12px; color:var(--ink-muted); font-weight:700;">Jogadores na mesa (<span id="lobby-count">0</span>/5):</span>
-          <button class="icon-btn" id="btn-add-bot" onclick="addBot()" style="background:#fffdf8; color:var(--ink); border-color:var(--parchment-border);">+ Bot</button>
-        </div>
-        <div class="lobby-players" id="lobby-players"></div>
-      </div>
-
-      <button class="success" id="btn-start" onclick="startGame()" style="padding:13px; font-size:15px;">Iniciar Partida</button>
-
-      <div class="share-box" id="share-box">
-        <div style="font-weight:700; color:var(--ink);">Convide os outros iPhones:</div>
-        <div id="share-url-txt" style="color:var(--ink); font-weight:600; margin:4px 0; word-break:break-all;"></div>
-        <div class="row" style="justify-content:center; margin-top:6px;">
-          <button class="icon-btn primary" onclick="shareLink()">Compartilhar / AirDrop</button>
-          <button class="icon-btn" onclick="copyLink()" style="background:#fffdf8; color:var(--ink); border-color:var(--parchment-border);">Copiar Link</button>
-        </div>
-        <img id="qr-img" width="150" height="150" alt="QR Code" style="display:none;" />
-      </div>
-    </section>
-
-    <section id="game-view" class="col" style="display:none;">
-      <div class="opponents-grid" id="opponents-grid"></div>
-      <div class="parchment-box" id="banner"></div>
-      <div class="mini-log" id="mini-log"></div>
-
-      <div class="dark-box" id="hand-box">
-        <div class="hand-header">
-          <div class="row" style="gap:7px;">
-            <span class="serif" style="font-weight:700; font-size:15px; color:var(--parchment);" id="my-name-lbl">Você</span>
-            <span id="my-coins-wrap"></span>
-          </div>
-          <button class="icon-btn" id="btn-privacy" onclick="togglePrivacy()">👁️ Esconder</button>
-        </div>
-        <div class="hand-cards" id="my-cards"></div>
-      </div>
-    </section>
-  </div>
-
-  <!-- ELIPSES SUSPENSAS NA LATERAL DIREITA -->
-  <div class="floating-actions" id="floating-actions"></div>
-
-  <div class="modal-bg" id="rules-modal" onclick="if(event.target===this) closeSheet('rules-modal')">
-    <div class="sheet">
-      <h3>Os Personagens & Resumo</h3>
-      <div class="rule-item"><b>* Renda:</b> Receba 1 moeda. <i>Não pode ser bloqueado ou contestado.</i></div>
-      <div class="rule-item"><b>* Ajuda Externa:</b> Receba 2 moedas. <i>Pode ser bloqueado pelo Duque.</i></div>
-      <div class="rule-item"><b>* Golpe de Estado:</b> Pague 7 moedas e escolha um jogador que perderá uma influência. <i>Obrigatório com 10+ moedas.</i></div>
-      <div class="rule-item"><span class="rule-duque">Duque</span> — <b>Taxas:</b> Receba 3 moedas. <i>Não pode ser bloqueado. (Também bloqueia Ajuda Externa).</i></div>
-      <div class="rule-item"><span class="rule-capitao">Capitão</span> — <b>Extorquir:</b> Pegue 2 moedas de outro jogador. <i>Pode ser bloqueado pelo Capitão ou Embaixador.</i></div>
-      <div class="rule-item"><span class="rule-assassino">Assassino</span> — <b>Assassinar:</b> Pague 3 moedas. Alvo perde uma influência. <i>Pode ser bloqueado pela Condessa.</i></div>
-      <div class="rule-item"><span class="rule-condessa">Condessa</span> — Bloqueia o assassino. <i>Não pode ser bloqueada.</i></div>
-      <div class="rule-item"><span class="rule-embaixador">Embaixador</span> — <b>Trocar:</b> Compre 2 cartas e devolva 2 para o Baralho da Corte. <i>Também bloqueia o Capitão.</i></div>
-      <button class="primary" style="width:100%; margin-top:14px;" onclick="closeSheet('rules-modal')">Fechar</button>
-    </div>
-  </div>
-
-  <div class="modal-bg" id="log-modal" onclick="if(event.target===this) closeSheet('log-modal')">
-    <div class="sheet">
-      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-        <h3 style="margin:0;">Histórico Completo</h3>
-        <button class="icon-btn danger" onclick="resetLobby()">Reiniciar Mesa</button>
-      </div>
-      <div id="log-list"></div>
-      <button class="primary" style="width:100%; margin-top:10px;" onclick="closeSheet('log-modal')">Fechar</button>
-    </div>
-  </div>
-
-  <script>
-    const CHAR_NAMES = { duque: "Duque", capitao: "Capitão", assassino: "Assassino", condessa: "Condessa", embaixador: "Embaixador" };
-    const ACTION_LABELS = {
-      FOREIGN_AID: "Ajuda Externa (+2 moedas)",
-      TAX: "Taxas — Duque (+3 moedas)",
-      STEAL: "Extorquir — Capitão",
-      ASSASSINATE: "Assassinar — Assassino",
-      EXCHANGE: "Trocar — Embaixador",
-    };
-
-    let myPid = localStorage.getItem("coup_iphone_pid") || "";
-    let lastState = null;
-    let selectedTargetId = null;
-    let exchangeSelection = [];
-    let hideMyCards = false;
-    let soundOn = true;
-    let audioCtx = null;
-    let lastAlertKey = "";
-    let lastHandSig = "";
-    let actionsCollapsed = false;
-    let wasMyTurn = false;
-
-    const cardImages = { verso: null, duque: null, capitao: null, assassino: null, condessa: null, embaixador: null };
-    const MESA_CROPS = {
-      verso:      [0.039, 0.314, 0.155, 0.343],
-      embaixador: [0.193, 0.311, 0.153, 0.334],
-      condessa:   [0.351, 0.310, 0.151, 0.336],
-      assassino:  [0.504, 0.307, 0.150, 0.334],
-      duque:      [0.653, 0.305, 0.153, 0.336],
-      capitao:    [0.808, 0.302, 0.153, 0.338],
-    };
-
-    document.addEventListener("touchstart", initAudio, { once: true });
-    document.addEventListener("click", initAudio, { once: true });
-
-    function initAudio() {
-      if (!audioCtx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) audioCtx = new AC();
-      }
-      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
-    }
-
-    function playChime() {
-      if (!soundOn || !audioCtx) return;
-      try {
-        const now = audioCtx.currentTime;
-        [523.25, 659.25].forEach((freq, i) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = "sine";
-          osc.frequency.value = freq;
-          gain.gain.setValueAtTime(0.08, now + i * 0.11);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.18);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now + i * 0.11);
-          osc.stop(now + i * 0.11 + 0.2);
-        });
-      } catch (_) {}
-    }
-
-    function toggleSound() {
-      soundOn = !soundOn;
-      document.getElementById("btn-sound").textContent = soundOn ? "🔔" : "🔕";
-    }
-
-    function togglePrivacy() {
-      hideMyCards = !hideMyCards;
-      document.getElementById("btn-privacy").textContent = hideMyCards ? "👁️ Mostrar" : "👁️ Esconder";
-      applyPrivacyFlip();
-    }
-
-    function applyPrivacyFlip() {
-      const mustShowForAction = lastState && (
-        (lastState.phase === "CHOOSE_LOSE_CARD" && lastState.lose_player_id === myPid) ||
-        (lastState.phase === "CHALLENGE_REVEAL" && lastState.challenge?.accused_id === myPid)
-      );
-      document.querySelectorAll("#my-cards .flip-wrap").forEach((w) => {
-        const isDead = w.dataset.revealed === "1";
-        w.classList.toggle("flipped", hideMyCards && !isDead && !mustShowForAction);
-      });
-    }
-
-    function openSheet(id) { document.getElementById(id).classList.add("open"); }
-    function closeSheet(id) { document.getElementById(id).classList.remove("open"); }
-
-    async function loadAssets() {
-      try {
-        const res = await fetch("/api/assets");
-        const found = await res.json();
-        Object.keys(cardImages).forEach((k) => { if (found[k]) cardImages[k] = found[k]; });
-        lastHandSig = "";
-        if (lastState) render(lastState);
-        if (Object.values(cardImages).some(v => !v)) loadFromMesa();
-      } catch (_) {
-        loadFromMesa();
-      }
-    }
-
-    function loadFromMesa() {
-      const mesa = new Image();
-      mesa.onload = () => {
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d");
-        Object.entries(MESA_CROPS).forEach(([k, [rx, ry, rw, rh]]) => {
-          if (cardImages[k]) return;
-          const sx = Math.round(mesa.width * rx);
-          const sy = Math.round(mesa.height * ry);
-          const sw = Math.round(mesa.width * rw);
-          const sh = Math.round(mesa.height * rh);
-          canvas.width = sw;
-          canvas.height = sh;
-          ctx.drawImage(mesa, sx, sy, sw, sh, 0, 0, sw, sh);
-          cardImages[k] = canvas.toDataURL("image/jpeg", 0.92);
-        });
-        lastHandSig = "";
-        if (lastState) render(lastState);
-      };
-      mesa.onerror = () => {
-        if (Object.values(cardImages).every(v => !v)) {
-          document.getElementById("assets-warning").style.display = "block";
+    def _pause_event(self, title, detail, next_step, card_char=None, card_anim=None):
+        self.last_event_text = f"{title}: {detail}"
+        if not self.alive_humans():
+            self._run_next_step(next_step)
+            return
+        self.event_ctx = {
+            "title": title,
+            "detail": detail,
+            "card_char": card_char,
+            "card_anim": card_anim,  # "shake" | "grayscale" | None
+            "ack_by": set(),
+            "next_step": next_step,
         }
-      };
-      mesa.src = "/assets/mesa.jpg";
-    }
+        self.phase = "EVENT_ACK"
 
-    async function api(url, body = null) {
-      const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
-      const res = await fetch(url, opts);
-      const data = await res.json();
-      if (!res.ok) { alert(data.error || "Erro"); throw new Error(data.error); }
-      return data;
-    }
+    def _run_next_step(self, step):
+        kind = step["kind"]
+        if kind == "NEXT_TURN":
+            self._advance_turn()
+        elif kind == "AFTER_LOSE":
+            self._after_lose(step["after_ctx"])
+        elif kind == "FINISH_GAME_OVER":
+            self._check_winner()
+        elif kind == "LOSE_AFTER_PROVEN":
+            challenger = self.get_player(step["challenger_id"])
+            accused = self.get_player(step["accused_id"])
+            claimed = step["claimed"]
+            self._trigger_lose_influence(
+                challenger["id"],
+                {"kind": step["after_kind"], "proven_swap": (accused["id"], claimed)},
+                reason=f"❌ Contestação falhou! {accused['name']} tinha {CHAR_NAMES[claimed]}. Escolha uma carta sua para perder.",
+                summary_title="💀 Influência Perdida",
+                summary_prefix=f"Por ter contestado errado,",
+            )
 
-    async function joinGame() {
-      const name = document.getElementById("player-name").value.trim() || "Jogador";
-      const res = await api("/api/join", { name });
-      myPid = res.pid;
-      localStorage.setItem("coup_iphone_pid", myPid);
-      poll();
-    }
+    def ack_event(self, pid):
+        with self.lock:
+            if self.phase != "EVENT_ACK" or not self.event_ctx:
+                return False, "Nada para confirmar."
+            p = self.get_player(pid)
+            if not p or not p["alive"] or p["is_bot"]:
+                return False, "Apenas jogadores humanos vivos confirmam."
+            self.event_ctx["ack_by"].add(pid)
+            needed = {h["id"] for h in self.alive_humans()}
+            if needed.issubset(self.event_ctx["ack_by"]):
+                step = self.event_ctx["next_step"]
+                self.event_ctx = None
+                self._run_next_step(step)
+            return True, None
 
-    async function startSolo() {
-      const name = document.getElementById("player-name").value.trim() || "Você";
-      const res = await api("/api/solo", { name });
-      myPid = res.pid;
-      localStorage.setItem("coup_iphone_pid", myPid);
-      poll();
-    }
+    def _advance_turn(self):
+        if self._check_winner():
+            return
+        self.pending = None
+        self.challenge_ctx = None
+        self.lose_ctx = None
+        self.event_ctx = None
+        self.exchange_pool = []
+        self.passed = set()
+        for _ in range(len(self.players)):
+            self.turn_idx = (self.turn_idx + 1) % len(self.players)
+            if self.players[self.turn_idx]["alive"]:
+                break
+        self.phase = "TURN_ACTION"
+        self.log(f"Vez de {self.current_player()['name']}.")
+        self.bot_next_act = time.time() + 2.0
 
-    async function leaveLobby() {
-      if (myPid) await api("/api/kick", { pid: myPid }).catch(() => {});
-      myPid = "";
-      localStorage.removeItem("coup_iphone_pid");
-      poll();
-    }
-
-    async function addBot() { await api("/api/join", { is_bot: true }); poll(); }
-
-    async function kick(pid) {
-      await api("/api/kick", { pid });
-      if (pid === myPid) { myPid = ""; localStorage.removeItem("coup_iphone_pid"); }
-      poll();
-    }
-
-    async function startGame() { await api("/api/start", {}); poll(); }
-
-    async function resetLobby() {
-      if (confirm("Voltar todos para o Lobby?")) {
-        await api("/api/reset", {});
-        closeSheet("log-modal");
-        poll();
-      }
-    }
-
-    async function doAction(type) { await api("/api/action", { pid: myPid, type, target_id: selectedTargetId }); poll(); }
-    async function doPass() { await api("/api/pass", { pid: myPid }); poll(); }
-    async function doAck() { await api("/api/ack", { pid: myPid }); poll(); }
-    async function doChallenge() { await api("/api/challenge", { pid: myPid }); poll(); }
-    async function doProveChallenge() { await api("/api/prove_challenge", { pid: myPid }); poll(); }
-    async function doBlock(char) { await api("/api/block", { pid: myPid, char }); poll(); }
-    async function doLoseCard(idx) { await api("/api/lose_card", { pid: myPid, card_idx: idx }); poll(); }
-
-    function toggleExchangePick(idx, maxKeep) {
-      const pos = exchangeSelection.indexOf(idx);
-      if (pos >= 0) exchangeSelection.splice(pos, 1);
-      else if (exchangeSelection.length < maxKeep) exchangeSelection.push(idx);
-      render(lastState);
-    }
-
-    async function confirmExchange() {
-      await api("/api/exchange", { pid: myPid, keep_indices: exchangeSelection });
-      exchangeSelection = [];
-      poll();
-    }
-
-    function getShareUrl() { return location.origin; }
-
-    async function shareLink() {
-      const url = getShareUrl();
-      if (navigator.share) {
-        try { await navigator.share({ title: "Coup", text: "Entre na mesa de Coup!", url }); return; } catch (_) {}
-      }
-      copyLink();
-    }
-
-    async function copyLink() {
-      const url = getShareUrl();
-      try { await navigator.clipboard.writeText(url); alert("Link copiado:\n" + url); }
-      catch (_) { prompt("Copie o link:", url); }
-    }
-
-    function renderCoinsHtml(count) {
-      const gold = Math.floor(count / 5);
-      const silver = count % 5;
-      let html = `<span class="coins-wrap">`;
-      if (gold <= 3) {
-        for (let i = 0; i < gold; i++) html += `<span class="coin gold">V</span>`;
-        for (let i = 0; i < silver; i++) html += `<span class="coin silver">1</span>`;
-      } else {
-        html += `<span class="coin gold">V</span>`;
-      }
-      html += `<span class="coin-total">${count}</span></span>`;
-      return html;
-    }
-
-    function renderArtCard(charName, revealed, sizeCls = "", extra = "", onClick = null) {
-      const key = charName ? charName : "verso";
-      const src = cardImages[key];
-      const div = document.createElement("div");
-      div.className = `art-card ${sizeCls} ${revealed ? "revealed" : ""} ${extra}`;
-      if (onClick) div.onclick = onClick;
-      if (src) {
-        const img = document.createElement("img");
-        img.src = src; img.alt = key;
-        div.appendChild(img);
-      } else {
-        const fb = document.createElement("div");
-        fb.className = "art-fallback";
-        fb.textContent = charName ? CHAR_NAMES[charName] : "COUP";
-        div.appendChild(fb);
-      }
-      if (revealed) {
-        const tag = document.createElement("div");
-        tag.className = "dead-tag";
-        tag.textContent = "PERDIDA";
-        div.appendChild(tag);
-      }
-      return div;
-    }
-
-    function renderFlipHandCard(charName, revealed, extraClass, onClick) {
-      const wrap = document.createElement("div");
-      wrap.className = "flip-wrap";
-      wrap.dataset.revealed = revealed ? "1" : "0";
-      const inner = document.createElement("div");
-      inner.className = "flip-inner";
-      inner.appendChild(renderArtCard(charName, revealed, "hand flip-face", extraClass, onClick));
-      inner.appendChild(renderArtCard(null, false, "hand flip-face flip-back", "", null));
-      wrap.appendChild(inner);
-      return wrap;
-    }
-
-    function getPlayerName(state, pid) {
-      return state.players.find(p => p.id === pid)?.name || "?";
-    }
-
-    function checkTurnAlert(state, me) {
-      if (!me || !me.alive || state.phase === "LOBBY") return;
-      const alertKey = `${state.phase}|${state.current_player_id}|${state.pending?.actor||""}|${state.pending?.blocker||""}|${state.lose_player_id||""}|${state.challenge?.accused_id||""}|${state.event?.detail||""}`;
-      if (alertKey === lastAlertKey) return;
-      lastAlertKey = alertKey;
-      const needsMe =
-        (state.phase === "TURN_ACTION" && state.current_player_id === myPid) ||
-        (state.phase === "CHOOSE_LOSE_CARD" && state.lose_player_id === myPid) ||
-        (state.phase === "CHALLENGE_REVEAL" && state.challenge?.accused_id === myPid) ||
-        (state.phase === "AMBASSADOR_EXCHANGE" && state.current_player_id === myPid) ||
-        (state.phase === "BLOCK_WINDOW" && state.pending?.target === myPid) ||
-        (state.phase === "EVENT_ACK" && state.event && !state.event.acked) ||
-        (state.phase === "REACTION_WINDOW" && state.pending?.actor !== myPid && !state.passed.includes(myPid)) ||
-        (state.phase === "BLOCK_REACTION_WINDOW" && state.pending?.blocker !== myPid && !state.passed.includes(myPid));
-      if (needsMe) playChime();
-    }
-
-    function renderFloatingActions(state, me) {
-      const dock = document.getElementById("floating-actions");
-      const myTurn = Boolean(me && me.alive && state.phase === "TURN_ACTION" && state.current_player_id === myPid);
-      if (!myTurn) {
-        wasMyTurn = false;
-        dock.classList.remove("visible");
-        dock.innerHTML = "";
-        return;
-      }
-      if (!wasMyTurn) {
-        actionsCollapsed = false;
-        wasMyTurn = true;
-      }
-
-      dock.classList.add("visible");
-      dock.innerHTML = "";
-
-      if (actionsCollapsed) {
-        const openBtn = document.createElement("button");
-        openBtn.className = "float-collapse";
-        openBtn.style.borderColor = "var(--gold)";
-        openBtn.textContent = "⚔️ Abrir Ações";
-        openBtn.onclick = () => { actionsCollapsed = false; renderFloatingActions(lastState, me); };
-        dock.appendChild(openBtn);
-        return;
-      }
-
-      const targetObj = state.players.find(p => p.id === selectedTargetId);
-      const tPill = document.createElement("div");
-      tPill.className = "float-target";
-      tPill.textContent = targetObj ? `🎯 Alvo: ${targetObj.name}` : "🎯 Toque num alvo";
-      dock.appendChild(tPill);
-
-      const forceCoup = me.coins >= 10;
-      const actions = [
-        { type: "INCOME", label: "🪙 Renda", sub: "+1", ok: !forceCoup, cls: "act-geral" },
-        { type: "FOREIGN_AID", label: "🤲 Ajuda", sub: "+2", ok: !forceCoup, cls: "act-geral" },
-        { type: "TAX", label: "👑 Duque", sub: "+3", ok: !forceCoup, cls: "act-duque" },
-        { type: "STEAL", label: "🏴‍☠️ Capitão", sub: "2🪙", ok: !forceCoup && !!selectedTargetId, cls: "act-capitao" },
-        { type: "ASSASSINATE", label: "🗡️ Matar", sub: "-3🪙", ok: !forceCoup && me.coins >= 3 && !!selectedTargetId, cls: "act-assassino" },
-        { type: "EXCHANGE", label: "🃏 Trocar", sub: "2", ok: !forceCoup, cls: "act-embaixador" },
-        { type: "COUP", label: "⚔️ Golpe", sub: "-7🪙", ok: me.coins >= 7 && !!selectedTargetId, cls: "act-coup" },
-      ];
-
-      actions.forEach(a => {
-        const b = document.createElement("button");
-        b.className = `ellipse-btn ${a.cls}`;
-        b.disabled = !a.ok;
-        b.innerHTML = `<span>${a.label}</span><span class="e-sub">${a.sub}</span>`;
-        b.onclick = () => doAction(a.type);
-        dock.appendChild(b);
-      });
-
-      const hideBtn = document.createElement("button");
-      hideBtn.className = "float-collapse";
-      hideBtn.textContent = "✕ Recolher";
-      hideBtn.onclick = () => { actionsCollapsed = true; renderFloatingActions(lastState, me); };
-      dock.appendChild(hideBtn);
-    }
-
-    function render(state) {
-      if (!state) return;
-      lastState = state;
-      const me = state.players.find(p => p.id === myPid);
-      if (myPid && !me && state.phase === "LOBBY") { myPid = ""; localStorage.removeItem("coup_iphone_pid"); }
-
-      checkTurnAlert(state, me);
-      document.getElementById("pill-deck").textContent = `🃏 ${state.deck_count}`;
-
-      const isLobby = state.phase === "LOBBY";
-      document.getElementById("lobby-view").style.display = isLobby ? "flex" : "none";
-      document.getElementById("game-view").style.display = isLobby ? "none" : "flex";
-      document.getElementById("log-list").innerHTML = [...state.logs].reverse().map(l => `<div class="log-item">${l}</div>`).join("");
-
-      if (isLobby) {
-        lastHandSig = "";
-        renderFloatingActions(state, null);
-        const maxP = state.max_players || 5;
-        const full = state.players.length >= maxP;
-        const humansCount = state.players.filter(p => !p.is_bot).length;
-        document.getElementById("join-controls").style.display = (me || full) ? "none" : "flex";
-        document.getElementById("me-joined-bar").style.display = me ? "flex" : "none";
-        document.getElementById("solo-card").style.display = humansCount <= 1 ? "flex" : "none";
-        if (me) document.getElementById("my-lobby-name").textContent = me.name;
-        document.getElementById("lobby-count").textContent = state.players.length;
-        document.getElementById("btn-add-bot").disabled = full;
-        document.getElementById("btn-start").disabled = state.players.length < 2;
-
-        const lp = document.getElementById("lobby-players");
-        lp.innerHTML = "";
-        state.players.forEach(p => {
-          const chip = document.createElement("div");
-          chip.className = "lobby-chip";
-          const icon = p.is_bot ? (p.profile === "bluffer" ? " 🎭" : " 🎩") : "";
-          chip.innerHTML = `<span>${p.name}${icon}</span>`;
-          const x = document.createElement("button");
-          x.textContent = "×"; x.className = "icon-btn"; x.style.padding = "2px 6px";
-          x.onclick = () => kick(p.id);
-          chip.appendChild(x);
-          lp.appendChild(chip);
-        });
-
-        const sUrl = getShareUrl();
-        document.getElementById("share-url-txt").textContent = sUrl;
-        const qr = document.getElementById("qr-img");
-        const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(sUrl)}`;
-        if (qr.dataset.src !== qrSrc) {
-          qr.dataset.src = qrSrc;
-          qr.onload = () => { qr.style.display = "block"; };
-          qr.onerror = () => { qr.style.display = "none"; };
-          qr.src = qrSrc;
+    def _trigger_lose_influence(self, target_id, after_ctx, reason="", summary_title="", summary_prefix=""):
+        target = self.get_player(target_id)
+        if not target or not target["alive"]:
+            self._after_lose(after_ctx)
+            return
+        hidden_indices = [i for i, c in enumerate(target["cards"]) if not c["revealed"]]
+        ctx_meta = {
+            "player_id": target_id,
+            "after": after_ctx,
+            "reason": reason,
+            "summary_title": summary_title,
+            "summary_prefix": summary_prefix,
         }
-        return;
-      }
+        if len(hidden_indices) == 1:
+            self._apply_lose_card(target, hidden_indices[0], ctx_meta)
+        else:
+            self.lose_ctx = ctx_meta
+            self.phase = "CHOOSE_LOSE_CARD"
+            self.bot_next_act = time.time() + 1.8
 
-      const recent = state.logs.slice(-3);
-      document.getElementById("mini-log").innerHTML = recent.map((line, i) =>
-        `<div class="mini-log-line ${i === recent.length - 1 ? "latest" : ""}">${line}</div>`
-      ).join("");
+    def _apply_lose_card(self, target, card_idx, ctx_meta):
+        card = target["cards"][card_idx]
+        card["revealed"] = True
+        lost_char = card["char"]
+        lost_name = CHAR_NAMES[lost_char]
+        self.log(f"💀 {target['name']} perdeu {lost_name}.")
+        eliminated = False
+        if not any(not c["revealed"] for c in target["cards"]):
+            target["alive"] = False
+            target["coins"] = 0
+            eliminated = True
+            self.log(f"☠️ {target['name']} foi eliminado!")
 
-      const aliveOthers = state.players.filter(p => p.alive && p.id !== myPid);
-      if (!aliveOthers.some(p => p.id === selectedTargetId)) selectedTargetId = aliveOthers[0]?.id || null;
+        after_ctx = ctx_meta["after"]
+        prefix = ctx_meta.get("summary_prefix") or ""
+        title = ctx_meta.get("summary_title") or "💀 Influência Perdida"
+        elim_txt = f" ({target['name']} foi eliminado!)" if eliminated else ""
+        detail = f"{prefix} {target['name']} perdeu {lost_name}.{elim_txt}".strip()
 
-      const inReact = (state.phase === "REACTION_WINDOW" || state.phase === "BLOCK_REACTION_WINDOW");
-      const og = document.getElementById("opponents-grid");
-      og.innerHTML = "";
-      state.players.filter(p => p.id !== myPid).forEach(p => {
-        const isTargeted = p.id === selectedTargetId && p.alive;
-        const hasPassed = inReact && p.alive && state.passed.includes(p.id);
-        const botIcon = p.is_bot ? (p.profile === "bluffer" ? "🎭 " : "🎩 ") : "";
-        const div = document.createElement("div");
-        div.className = `opp-card ${p.is_turn ? "turn" : ""} ${isTargeted ? "targeted" : ""} ${!p.alive ? "dead" : ""}`;
-        if (p.alive) div.onclick = () => { selectedTargetId = p.id; render(lastState); };
-        div.innerHTML = `
-          <div class="opp-top">
-            <span class="opp-name">${p.is_turn ? "👑 " : ""}${isTargeted ? "🎯 " : ""}${botIcon}${p.name} ${hasPassed ? "✅" : ""}</span>
-            ${renderCoinsHtml(p.coins)}
-          </div>`;
-        const row = document.createElement("div");
-        row.className = "opp-cards";
-        p.cards.forEach(c => row.appendChild(renderArtCard(c.revealed || state.phase === "GAME_OVER" ? c.char : null, c.revealed)));
-        div.appendChild(row);
-        og.appendChild(div);
-      });
+        game_ended = (len(self.alive_players()) <= 1)
+        if game_ended:
+            # Se a perda encerrou o jogo, NAO troca a carta provada do vencedor
+            next_step = {"kind": "FINISH_GAME_OVER"}
+        else:
+            swap_info = after_ctx.get("proven_swap")
+            if swap_info:
+                accused = self.get_player(swap_info[0])
+                if accused and accused["alive"]:
+                    self._swap_proven_card(accused, swap_info[1])
+                    detail += f" ({accused['name']} trocou seu {CHAR_NAMES[swap_info[1]]} no baralho)."
+            next_step = {"kind": "AFTER_LOSE", "after_ctx": after_ctx}
 
-      renderBanner(state, me);
+        self._pause_event(title, detail, next_step, card_char=lost_char, card_anim="grayscale")
 
-      const handBox = document.getElementById("hand-box");
-      if (!me) {
-        handBox.style.display = "none";
-        renderFloatingActions(state, null);
-        return;
-      }
-      handBox.style.display = "block";
-      document.getElementById("my-name-lbl").textContent = me.name + (me.is_turn ? " · Sua vez" : "");
-      document.getElementById("my-coins-wrap").innerHTML = renderCoinsHtml(me.coins);
+    def _after_lose(self, after_ctx):
+        kind = after_ctx["kind"]
+        if kind == "NEXT_TURN":
+            self._advance_turn()
+        elif kind == "AFTER_FAILED_ACTION_CHALLENGE":
+            action = self.pending
+            meta = ACTION_META[action["type"]]
+            target = self.get_player(action["target"]) if action["target"] else None
+            if meta["blockers"] and target and target["alive"]:
+                self.phase = "BLOCK_WINDOW"
+                self.passed = set()
+                self.bot_next_act = time.time() + 1.8
+            else:
+                self._resolve_action()
+        elif kind == "AFTER_FAILED_BLOCK_CHALLENGE":
+            self.log("O bloqueio foi mantido.")
+            self._advance_turn()
+        elif kind == "AFTER_CAUGHT_BLOCK_BLUFF":
+            self._resolve_action()
 
-      const mustLoseNow = state.phase === "CHOOSE_LOSE_CARD" && state.lose_player_id === myPid;
-      const inChallengeMe = state.phase === "CHALLENGE_REVEAL" && state.challenge?.accused_id === myPid;
-      const mustConfessBluff = inChallengeMe && state.challenge.has_it === false;
-      const canProveNow = inChallengeMe && state.challenge.has_it === true;
+    def _resolve_action(self):
+        act = self.pending
+        actor = self.get_player(act["actor"])
+        target = self.get_player(act["target"]) if act["target"] else None
+        atype = act["type"]
 
-      const handSig = JSON.stringify({
-        cards: me.cards,
-        mustLoseNow,
-        mustConfessBluff,
-        canProveNow,
-        claimed: state.challenge?.claimed || "",
-        imgs: Object.values(cardImages).map(Boolean),
-      });
+        if atype == "FOREIGN_AID":
+            actor["coins"] += 2
+            msg = f"{actor['name']} recebeu +2 moedas com Ajuda Externa."
+            self.log(f"🪙 {msg}")
+            self._pause_event("🪙 Ajuda Externa Aceita", msg, {"kind": "NEXT_TURN"})
+        elif atype == "TAX":
+            actor["coins"] += 3
+            msg = f"{actor['name']} recebeu +3 moedas (Duque)."
+            self.log(f"🪙 {msg}")
+            self._pause_event("👑 Taxas (Duque)", msg, {"kind": "NEXT_TURN"})
+        elif atype == "STEAL":
+            if target and target["alive"]:
+                stolen = min(2, target["coins"])
+                target["coins"] -= stolen
+                actor["coins"] += stolen
+                msg = f"{actor['name']} extorquiu {stolen} moeda(s) de {target['name']}."
+                self.log(f"🪙 {msg}")
+                self._pause_event("🏴‍☠️ Extorquir (Capitão)", msg, {"kind": "NEXT_TURN"})
+            else:
+                self._advance_turn()
+        elif atype == "ASSASSINATE":
+            if target and target["alive"]:
+                self.log(f"🗡️ Assassinato de {actor['name']} contra {target['name']} concluído!")
+                self._trigger_lose_influence(
+                    target["id"],
+                    {"kind": "NEXT_TURN"},
+                    reason=f"🗡️ {actor['name']} assassinou você! Escolha uma carta para perder.",
+                    summary_title="🗡️ Assassinato Concluído",
+                    summary_prefix=f"{actor['name']} assassinou {target['name']}!",
+                )
+            else:
+                self._advance_turn()
+        elif atype == "EXCHANGE":
+            drawn = [self.deck.pop() for _ in range(2) if self.deck]
+            hidden = [c["char"] for c in actor["cards"] if not c["revealed"]]
+            self.exchange_pool = hidden + drawn
+            self.phase = "AMBASSADOR_EXCHANGE"
+            self.log(f"🃏 {actor['name']} comprou {len(drawn)} carta(s) (Embaixador).")
+            self.bot_next_act = time.time() + 1.8
 
-      if (handSig !== lastHandSig) {
-        lastHandSig = handSig;
-        const myCardsDiv = document.getElementById("my-cards");
-        myCardsDiv.innerHTML = "";
-        me.cards.forEach((c, idx) => {
-          let extra = "";
-          let handler = null;
-          if ((mustLoseNow || mustConfessBluff) && !c.revealed) {
-            extra = "selectable";
-            handler = () => doLoseCard(idx);
-          } else if (canProveNow && !c.revealed && c.char === state.challenge.claimed) {
-            extra = "prove-glow";
-            handler = () => doProveChallenge();
-          }
-          myCardsDiv.appendChild(renderFlipHandCard(c.char, c.revealed, extra, handler));
-        });
-      }
-      applyPrivacyFlip();
-      renderFloatingActions(state, me);
-    }
+    def _swap_proven_card(self, player, claimed_char):
+        for c in player["cards"]:
+            if not c["revealed"] and c["char"] == claimed_char:
+                self.deck.append(c["char"])
+                random.shuffle(self.deck)
+                c["char"] = self.deck.pop()
+                self.log(f"🔄 {player['name']} devolveu {CHAR_NAMES[claimed_char]} ao baralho e comprou nova carta.")
+                return True
+        return False
 
-    function renderBanner(state, me) {
-      const b = document.getElementById("banner");
-      let boxCls = "parchment-box";
-      if (state.phase === "EVENT_ACK") boxCls += " highlight-ack";
-      else if (state.phase === "CHALLENGE_REVEAL") boxCls += " highlight-challenge";
-      b.className = boxCls;
-      b.innerHTML = "";
-      const title = document.createElement("div"); title.className = "banner-title";
-      const sub = document.createElement("div"); sub.className = "banner-sub";
-      const row = document.createElement("div"); row.className = "react-btns";
+    def perform_action(self, pid, atype, target_id=None):
+        with self.lock:
+            if self.phase != "TURN_ACTION":
+                return False, "Não é hora de escolher ação."
+            actor = self.current_player()
+            if not actor or actor["id"] != pid:
+                return False, "Não é a sua vez."
+            if atype not in ACTION_META:
+                return False, "Ação inválida."
+            if actor["coins"] >= 10 and atype != "COUP":
+                return False, "Com 10+ moedas você é obrigado a dar um Golpe de Estado!"
 
-      if (state.phase === "CHALLENGE_REVEAL" && state.challenge) {
-        const c = state.challenge;
-        const chalName = getPlayerName(state, c.challenger_id);
-        const accName = getPlayerName(state, c.accused_id);
-        const charLabel = CHAR_NAMES[c.claimed];
+            meta = ACTION_META[atype]
+            target = None
+            if meta["target"]:
+                target = self.get_player(target_id)
+                if not target or not target["alive"] or target["id"] == pid:
+                    return False, "Toque em um jogador vivo na mesa para escolher o alvo."
 
-        if (c.accused_id === myPid) {
-          if (c.has_it) {
-            title.textContent = `⚡ ${chalName} duvidou de você!`;
-            sub.textContent = `${chalName} contestou se você tem mesmo ${charLabel}. Mostre quem manda!`;
-            const btnProve = document.createElement("button");
-            btnProve.className = "gold-btn full";
-            btnProve.textContent = `🃏 Esfregar ${charLabel} na cara!`;
-            btnProve.onclick = doProveChallenge;
-            row.appendChild(btnProve);
-          } else {
-            title.textContent = `😅 ${chalName} contestou seu ${charLabel}!`;
-            sub.textContent = `Você estava blefando! Toque em uma das suas cartas abaixo para perder.`;
-            const hiddenIdx = me.cards.findIndex(x => !x.revealed);
-            const hiddenCount = me.cards.filter(x => !x.revealed).length;
-            if (hiddenCount === 1 && hiddenIdx >= 0) {
-              const btnConf = document.createElement("button");
-              btnConf.className = "danger full";
-              btnConf.textContent = `🏳️ Admitir blefe e perder ${CHAR_NAMES[me.cards[hiddenIdx].char]}`;
-              btnConf.onclick = () => doLoseCard(hiddenIdx);
-              row.appendChild(btnConf);
+            if atype == "INCOME":
+                actor["coins"] += 1
+                msg = f"{actor['name']} pegou Renda (+1 moeda)."
+                self.log(f"🪙 {msg}")
+                if self.has_bots() or actor["is_bot"]:
+                    self._pause_event("🪙 Renda", msg, {"kind": "NEXT_TURN"})
+                else:
+                    self._advance_turn()
+                return True, None
+
+            if atype == "COUP":
+                if actor["coins"] < 7:
+                    return False, "Precisa de 7 moedas para o Golpe."
+                actor["coins"] -= 7
+                self.log(f"⚔️ {actor['name']} deu Golpe de Estado em {target['name']}!")
+                self._trigger_lose_influence(
+                    target["id"],
+                    {"kind": "NEXT_TURN"},
+                    reason=f"⚔️ {actor['name']} deu Golpe de Estado em você! Escolha uma carta para perder.",
+                    summary_title="⚔️ Golpe de Estado",
+                    summary_prefix=f"{actor['name']} pagou 7 moedas e deu Golpe em {target['name']}!",
+                )
+                return True, None
+
+            if atype == "ASSASSINATE":
+                if actor["coins"] < 3:
+                    return False, "Precisa de 3 moedas para assassinar."
+                actor["coins"] -= 3
+
+            self.pending = {
+                "type": atype,
+                "actor": pid,
+                "target": target["id"] if target else None,
+                "blocker": None,
+                "block_char": None,
             }
-          }
-        } else {
-          title.textContent = `⚡ ${chalName} contestou ${accName}!`;
-          sub.textContent = `Será que ${accName} realmente tem ${charLabel}? Aguardando virar a carta...`;
-        }
-      } else if (state.phase === "EVENT_ACK" && state.event) {
-        title.textContent = state.event.title;
-        sub.textContent = state.event.detail;
-        if (me && me.alive && !state.event.acked) {
-          const btnOk = document.createElement("button");
-          btnOk.className = "primary full";
-          btnOk.textContent = "👍 OK, continuar";
-          btnOk.onclick = doAck;
-          row.appendChild(btnOk);
-        }
-      } else if (state.phase === "TURN_ACTION") {
-        const curName = getPlayerName(state, state.current_player_id);
-        title.textContent = state.current_player_id === myPid ? "Sua Vez de Jogar" : `Vez de ${curName}`;
-        sub.textContent = (state.current_player_id === myPid && me?.coins >= 10)
-          ? "Você tem 10+ moedas! Toque no alvo e use Golpe na barra lateral."
-          : (state.current_player_id === myPid ? "Escolha sua ação nas elipses da lateral direita." : "Aguardando jogada...");
-      } else if (state.phase === "REACTION_WINDOW") {
-        const p = state.pending;
-        const actorName = getPlayerName(state, p.actor);
-        const targetName = p.target ? getPlayerName(state, p.target) : "";
-        title.textContent = p.target
-          ? `${actorName} → ${ACTION_LABELS[p.type]} em ${targetName}`
-          : `${actorName} → ${ACTION_LABELS[p.type]}`;
+            self.passed = {pid}
+            self.phase = "REACTION_WINDOW"
 
-        const canReact = me && me.alive && myPid !== p.actor;
-        const passed = state.passed.includes(myPid);
-        if (myPid === p.actor) {
-          sub.textContent = "Aguardando os outros jogadores aceitarem, contestarem ou bloquearem...";
-        } else if (passed) {
-          sub.textContent = "Você já aceitou esta jogada.";
-        } else if (myPid === p.target) {
-          sub.textContent = "Você é o alvo! Pode Permitir, Contestar o blefe ou Bloquear:";
-        } else {
-          sub.textContent = "Blefe ou verdade? Você pode Permitir ou Contestar:";
-        }
+            target_txt = f" em {target['name']}" if target else ""
+            self.log(f"📢 {actor['name']} declarou {meta['label']}{target_txt}.")
+            self.bot_next_act = time.time() + 1.8
+            return True, None
 
-        if (canReact && !passed) {
-          const bPass = document.createElement("button");
-          bPass.className = "success"; bPass.textContent = "✅ Permitir"; bPass.onclick = doPass;
-          row.appendChild(bPass);
+    def pass_reaction(self, pid):
+        with self.lock:
+            p = self.get_player(pid)
+            if not p or not p["alive"]:
+                return False, "Jogador inválido."
+            if self.phase == "REACTION_WINDOW":
+                if pid == self.pending["actor"]:
+                    return False, "Aguardando outros jogadores."
+                self.passed.add(pid)
+                others = {x["id"] for x in self.alive_players() if x["id"] != self.pending["actor"]}
+                if others.issubset(self.passed):
+                    self._resolve_action()
+                else:
+                    self.bot_next_act = time.time() + 1.6
+                return True, None
+            elif self.phase == "BLOCK_WINDOW":
+                if pid != self.pending["target"]:
+                    return False, "Apenas o alvo decide."
+                self._resolve_action()
+                return True, None
+            elif self.phase == "BLOCK_REACTION_WINDOW":
+                if pid == self.pending["blocker"]:
+                    return False, "Aguardando outros jogadores."
+                self.passed.add(pid)
+                others = {x["id"] for x in self.alive_players() if x["id"] != self.pending["blocker"]}
+                if others.issubset(self.passed):
+                    blocker = self.get_player(self.pending["blocker"])
+                    bchar = CHAR_NAMES[self.pending["block_char"]]
+                    msg = f"{blocker['name']} bloqueou a ação usando {bchar}."
+                    self.log(f"🛡️ {msg}")
+                    self._pause_event("🛡️ Bloqueio Aceito", msg, {"kind": "NEXT_TURN"})
+                else:
+                    self.bot_next_act = time.time() + 1.6
+                return True, None
+            return False, "Nenhuma reação pendente."
 
-          if (p.type !== "FOREIGN_AID") {
-            const bChal = document.createElement("button");
-            bChal.className = "danger"; bChal.textContent = "⚡ Contestar"; bChal.onclick = doChallenge;
-            row.appendChild(bChal);
-          } else {
-            bPass.classList.add("full");
-          }
-          if (p.type === "FOREIGN_AID") {
-            const bBlk = document.createElement("button");
-            bBlk.className = "info full"; bBlk.textContent = "🛡️ Bloquear com Duque"; bBlk.onclick = () => doBlock("duque");
-            row.appendChild(bBlk);
-          } else if (p.type === "ASSASSINATE" && myPid === p.target) {
-            const bBlk = document.createElement("button");
-            bBlk.className = "danger full"; bBlk.style.background = "var(--condessa)";
-            bBlk.textContent = "🛡️ Bloquear com Condessa"; bBlk.onclick = () => doBlock("condessa");
-            row.appendChild(bBlk);
-          } else if (p.type === "STEAL" && myPid === p.target) {
-            ["capitao", "embaixador"].forEach(c => {
-              const bBlk = document.createElement("button");
-              bBlk.className = "info";
-              if (c === "embaixador") bBlk.style.background = "var(--embaixador)";
-              bBlk.textContent = `🛡️ Bloq. ${CHAR_NAMES[c]}`; bBlk.onclick = () => doBlock(c);
-              row.appendChild(bBlk);
-            });
-          }
-        }
-      } else if (state.phase === "BLOCK_WINDOW") {
-        const p = state.pending;
-        const targetName = getPlayerName(state, p.target);
-        title.textContent = `${targetName} pode bloquear`;
-        if (myPid === p.target && me?.alive) {
-          sub.textContent = "A contestação falhou! Você ainda pode bloquear:";
-          const bPass = document.createElement("button");
-          bPass.className = "full"; bPass.textContent = "Não bloquear"; bPass.onclick = doPass;
-          row.appendChild(bPass);
-          const blockers = p.type === "ASSASSINATE" ? ["condessa"] : ["capitao", "embaixador"];
-          blockers.forEach(c => {
-            const bBlk = document.createElement("button");
-            bBlk.className = `info ${blockers.length === 1 ? "full" : ""}`;
-            if (c === "condessa") bBlk.style.background = "var(--condessa)";
-            if (c === "embaixador") bBlk.style.background = "var(--embaixador)";
-            bBlk.textContent = `🛡️ Bloq. ${CHAR_NAMES[c]}`; bBlk.onclick = () => doBlock(c);
-            row.appendChild(bBlk);
-          });
-        } else {
-          sub.textContent = `Aguardando decisão de bloqueio de ${targetName}...`;
-        }
-      } else if (state.phase === "BLOCK_REACTION_WINDOW") {
-        const p = state.pending;
-        const blockerName = getPlayerName(state, p.blocker);
-        title.textContent = `${blockerName} bloqueou com ${CHAR_NAMES[p.block_char]}!`;
-        const canReact = me && me.alive && myPid !== p.blocker;
-        const passed = state.passed.includes(myPid);
-        sub.textContent = canReact ? (passed ? "Você já aceitou o bloqueio." : "Aceitar o bloqueio ou contestar?") : "Aguardando reação da mesa...";
-        if (canReact && !passed) {
-          const bPass = document.createElement("button");
-          bPass.className = "success"; bPass.textContent = "✅ Aceitar"; bPass.onclick = doPass;
-          row.appendChild(bPass);
-          const bChal = document.createElement("button");
-          bChal.className = "danger"; bChal.textContent = "⚡ Contestar"; bChal.onclick = doChallenge;
-          row.appendChild(bChal);
-        }
-      } else if (state.phase === "CHOOSE_LOSE_CARD") {
-        const loserName = getPlayerName(state, state.lose_player_id);
-        title.textContent = state.lose_player_id === myPid ? "Escolha uma Carta para Perder!" : `${loserName} está escolhendo carta...`;
-        sub.textContent = state.lose_player_id === myPid
-          ? (state.lose_reason || "Toque em uma das suas cartas abaixo para revelar.")
-          : (state.lose_reason ? `${loserName} precisa revelar uma influência.` : "");
-      } else if (state.phase === "AMBASSADOR_EXCHANGE") {
-        const curName = getPlayerName(state, state.current_player_id);
-        title.textContent = state.current_player_id === myPid ? "Troca do Embaixador" : `${curName} está trocando cartas...`;
-        if (state.current_player_id === myPid && state.exchange_pool.length) {
-          const keepCount = me.cards.filter(c => !c.revealed).length;
-          sub.textContent = `Toque nas ${keepCount} carta(s) que deseja MANTER (${exchangeSelection.length}/${keepCount}):`;
-          const poolRow = document.createElement("div");
-          poolRow.style.cssText = "display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:10px;";
-          state.exchange_pool.forEach((ch, idx) => {
-            const isSel = exchangeSelection.includes(idx);
-            poolRow.appendChild(renderArtCard(ch, false, "pool", `selectable ${isSel ? "selected" : ""}`, () => toggleExchangePick(idx, keepCount)));
-          });
-          const okBtn = document.createElement("button");
-          okBtn.className = "primary full"; okBtn.style.marginTop = "10px";
-          okBtn.disabled = exchangeSelection.length !== keepCount;
-          okBtn.textContent = "Confirmar Troca"; okBtn.onclick = confirmExchange;
-          b.appendChild(title); b.appendChild(sub); b.appendChild(poolRow); b.appendChild(okBtn);
-          return;
-        }
-      } else if (state.phase === "GAME_OVER") {
-        const wName = getPlayerName(state, state.winner_id);
-        title.textContent = `🏆 ${wName} venceu a partida!`;
-        sub.textContent = state.last_event_text || "Todos os adversários foram eliminados.";
-        const btn = document.createElement("button");
-        btn.className = "primary full"; btn.textContent = "Jogar Novamente"; btn.onclick = resetLobby;
-        row.appendChild(btn);
-      }
+    def block_action(self, pid, claimed_char):
+        with self.lock:
+            p = self.get_player(pid)
+            if not p or not p["alive"]:
+                return False, "Jogador inválido."
+            if self.phase not in ("REACTION_WINDOW", "BLOCK_WINDOW"):
+                return False, "Não é possível bloquear agora."
+            act = self.pending
+            meta = ACTION_META[act["type"]]
+            if claimed_char not in meta["blockers"]:
+                return False, "Esse personagem não bloqueia essa ação."
+            if act["type"] == "FOREIGN_AID":
+                if pid == act["actor"]:
+                    return False, "Você não pode bloquear a si mesmo."
+            elif pid != act["target"]:
+                return False, "Apenas o alvo pode bloquear."
 
-      b.appendChild(title); b.appendChild(sub);
-      if (state.waiting_for && state.waiting_for.length) {
-        const wp = document.createElement("div");
-        wp.className = "wait-pill";
-        if (state.phase === "EVENT_ACK") wp.textContent = `⏳ Aguardando OK: ${state.waiting_for.join(", ")}`;
-        else if (state.phase === "CHALLENGE_REVEAL") wp.textContent = `⚡ Aguardando ${state.waiting_for.join(", ")} revelar...`;
-        else wp.textContent = `⏳ Falta responder: ${state.waiting_for.join(", ")}`;
-        b.appendChild(wp);
-      }
-      if (row.children.length) b.appendChild(row);
-    }
+            act["blocker"] = pid
+            act["block_char"] = claimed_char
+            self.passed = {pid}
+            self.phase = "BLOCK_REACTION_WINDOW"
+            self.log(f"🛡️ {p['name']} bloqueou com {CHAR_NAMES[claimed_char]}!")
+            self.bot_next_act = time.time() + 1.8
+            return True, None
 
-    async function poll() {
-      try { const res = await fetch(`/api/state?pid=${encodeURIComponent(myPid)}`); render(await res.json()); } catch (_) {}
-    }
+    def challenge(self, pid):
+        with self.lock:
+            challenger = self.get_player(pid)
+            if not challenger or not challenger["alive"]:
+                return False, "Jogador inválido."
 
-    loadAssets();
-    poll();
-    setInterval(poll, 450);
-  </script>
-</body>
-</html>
+            if self.phase == "REACTION_WINDOW":
+                act = self.pending
+                claimed = ACTION_META[act["type"]]["claim"]
+                if not claimed:
+                    return False, "Esta ação não pode ser contestada."
+                if pid == act["actor"]:
+                    return False, "Você não pode contestar a si mesmo."
+                accused = self.get_player(act["actor"])
+                self.log(f"⚡ {challenger['name']} contestou {accused['name']} ({CHAR_NAMES[claimed]})!")
+                self.challenge_ctx = {
+                    "scope": "ACTION",
+                    "challenger_id": challenger["id"],
+                    "accused_id": accused["id"],
+                    "claimed": claimed,
+                }
+                self.phase = "CHALLENGE_REVEAL"
+                self.bot_next_act = time.time() + 2.2
+                return True, None
+
+            elif self.phase == "BLOCK_REACTION_WINDOW":
+                act = self.pending
+                claimed = act["block_char"]
+                if pid == act["blocker"]:
+                    return False, "Você não pode contestar seu próprio bloqueio."
+                accused = self.get_player(act["blocker"])
+                self.log(f"⚡ {challenger['name']} contestou bloqueio de {accused['name']} ({CHAR_NAMES[claimed]})!")
+                self.challenge_ctx = {
+                    "scope": "BLOCK",
+                    "challenger_id": challenger["id"],
+                    "accused_id": accused["id"],
+                    "claimed": claimed,
+                }
+                self.phase = "CHALLENGE_REVEAL"
+                self.bot_next_act = time.time() + 2.2
+                return True, None
+
+            return False, "Nada para contestar agora."
+
+    def prove_challenge(self, pid):
+        with self.lock:
+            if self.phase != "CHALLENGE_REVEAL" or not self.challenge_ctx:
+                return False, "Nenhuma contestação ativa."
+            ctx = self.challenge_ctx
+            if ctx["accused_id"] != pid:
+                return False, "Não é você quem foi contestado."
+            accused = self.get_player(pid)
+            challenger = self.get_player(ctx["challenger_id"])
+            claimed = ctx["claimed"]
+            has_it = any((not c["revealed"]) and c["char"] == claimed for c in accused["cards"])
+            if not has_it:
+                return False, f"Você não possui {CHAR_NAMES[claimed]} — admita o blefe escolhendo uma carta!"
+
+            self.challenge_ctx = None
+            self.log(f"🃏 {accused['name']} esfregou {CHAR_NAMES[claimed]} na cara de {challenger['name']}!")
+            after_kind = "AFTER_FAILED_ACTION_CHALLENGE" if ctx["scope"] == "ACTION" else "AFTER_FAILED_BLOCK_CHALLENGE"
+            title = f"🃏 {CHAR_NAMES[claimed]} Confirmado!"
+            detail = f"{accused['name']} esfregou {CHAR_NAMES[claimed]} na cara de {challenger['name']}!"
+            self._pause_event(
+                title,
+                detail,
+                {
+                    "kind": "LOSE_AFTER_PROVEN",
+                    "challenger_id": challenger["id"],
+                    "accused_id": accused["id"],
+                    "claimed": claimed,
+                    "after_kind": after_kind,
+                },
+                card_char=claimed,
+                card_anim="shake",
+            )
+            return True, None
+
+    def confess_bluff(self, pid, card_idx):
+        with self.lock:
+            if self.phase != "CHALLENGE_REVEAL" or not self.challenge_ctx:
+                return False, "Nenhuma contestação ativa."
+            ctx = self.challenge_ctx
+            if ctx["accused_id"] != pid:
+                return False, "Não é você quem foi contestado."
+            accused = self.get_player(pid)
+            challenger = self.get_player(ctx["challenger_id"])
+            claimed = ctx["claimed"]
+            has_it = any((not c["revealed"]) and c["char"] == claimed for c in accused["cards"])
+            if has_it:
+                return False, f"Você tem {CHAR_NAMES[claimed]}! Clique para mostrar a carta!"
+            if card_idx < 0 or card_idx >= len(accused["cards"]) or accused["cards"][card_idx]["revealed"]:
+                return False, "Carta inválida."
+
+            self.challenge_ctx = None
+            self.log(f"❌ {accused['name']} admitiu o blefe!")
+            if ctx["scope"] == "ACTION":
+                refund_txt = ""
+                if self.pending and self.pending["type"] == "ASSASSINATE":
+                    accused["coins"] += 3
+                    refund_txt = " (3 moedas devolvidas)"
+                    self.log(f"🪙 3 moedas devolvidas para {accused['name']}.")
+                self._apply_lose_card(
+                    accused,
+                    card_idx,
+                    {
+                        "player_id": accused["id"],
+                        "after": {"kind": "NEXT_TURN"},
+                        "summary_title": "⚡ Blefe Descoberto!",
+                        "summary_prefix": f"{challenger['name']} contestou {accused['name']} ({CHAR_NAMES[claimed]}) e pegou o blefe{refund_txt}!",
+                    },
+                )
+            else:
+                self._apply_lose_card(
+                    accused,
+                    card_idx,
+                    {
+                        "player_id": accused["id"],
+                        "after": {"kind": "AFTER_CAUGHT_BLOCK_BLUFF"},
+                        "summary_title": "⚡ Blefe no Bloqueio!",
+                        "summary_prefix": f"{challenger['name']} pegou o blefe de {accused['name']} ({CHAR_NAMES[claimed]})!",
+                    },
+                )
+            return True, None
+
+    def choose_lose_card(self, pid, card_idx):
+        with self.lock:
+            if self.phase == "CHALLENGE_REVEAL" and self.challenge_ctx and self.challenge_ctx["accused_id"] == pid:
+                return self.confess_bluff(pid, card_idx)
+            if self.phase != "CHOOSE_LOSE_CARD" or not self.lose_ctx:
+                return False, "Não é hora de escolher carta."
+            if self.lose_ctx["player_id"] != pid:
+                return False, "Não é você quem perde carta."
+            p = self.get_player(pid)
+            if card_idx < 0 or card_idx >= len(p["cards"]) or p["cards"][card_idx]["revealed"]:
+                return False, "Carta inválida."
+            self._apply_lose_card(p, card_idx, self.lose_ctx)
+            return True, None
+
+    def finish_exchange(self, pid, keep_indices):
+        with self.lock:
+            if self.phase != "AMBASSADOR_EXCHANGE":
+                return False, "Não está em fase de troca."
+            actor = self.current_player()
+            if not actor or actor["id"] != pid:
+                return False, "Não é você quem está trocando."
+            hidden_slots = [i for i, c in enumerate(actor["cards"]) if not c["revealed"]]
+            if len(keep_indices) != len(hidden_slots) or len(set(keep_indices)) != len(hidden_slots):
+                return False, f"Escolha exatamente {len(hidden_slots)} carta(s)."
+            if any(idx < 0 or idx >= len(self.exchange_pool) for idx in keep_indices):
+                return False, "Seleção inválida."
+
+            kept = [self.exchange_pool[i] for i in keep_indices]
+            returned = [c for i, c in enumerate(self.exchange_pool) if i not in keep_indices]
+            for slot_idx, new_char in zip(hidden_slots, kept):
+                actor["cards"][slot_idx]["char"] = new_char
+            self.deck.extend(returned)
+            random.shuffle(self.deck)
+            msg = f"{actor['name']} concluiu a troca de cartas (Embaixador)."
+            self.log(f"🃏 {msg}")
+            self._pause_event("🃏 Troca Concluída", msg, {"kind": "NEXT_TURN"})
+            return True, None
+
+    def _count_known_cards(self, viewer_bot, char_name):
+        revealed = sum(1 for p in self.players for c in p["cards"] if c["revealed"] and c["char"] == char_name)
+        in_hand = sum(1 for c in viewer_bot["cards"] if not c["revealed"] and c["char"] == char_name)
+        return revealed + in_hand
+
+    def tick(self):
+        with self.lock:
+            now = time.time()
+            if now < self.bot_next_act:
+                return
+
+            if self.phase == "TURN_ACTION":
+                actor = self.current_player()
+                if actor and actor["is_bot"]:
+                    self._bot_take_turn(actor)
+            elif self.phase == "CHALLENGE_REVEAL" and self.challenge_ctx:
+                accused = self.get_player(self.challenge_ctx["accused_id"])
+                if accused and accused["is_bot"]:
+                    claimed = self.challenge_ctx["claimed"]
+                    has_it = any((not c["revealed"]) and c["char"] == claimed for c in accused["cards"])
+                    if has_it:
+                        self.prove_challenge(accused["id"])
+                    else:
+                        hidden = [i for i, c in enumerate(accused["cards"]) if not c["revealed"]]
+                        self.confess_bluff(accused["id"], random.choice(hidden))
+            elif self.phase == "CHOOSE_LOSE_CARD" and self.lose_ctx:
+                p = self.get_player(self.lose_ctx["player_id"])
+                if p and p["is_bot"]:
+                    hidden = [i for i, c in enumerate(p["cards"]) if not c["revealed"]]
+                    self._apply_lose_card(p, random.choice(hidden), self.lose_ctx)
+            elif self.phase == "AMBASSADOR_EXCHANGE":
+                actor = self.current_player()
+                if actor and actor["is_bot"]:
+                    hidden_slots = [i for i, c in enumerate(actor["cards"]) if not c["revealed"]]
+                    prio = ["duque", "condessa", "assassino", "capitao", "embaixador"] if actor.get("profile") == "strategist" else ["assassino", "capitao", "duque", "embaixador", "condessa"]
+                    ranked = sorted(range(len(self.exchange_pool)), key=lambda idx: prio.index(self.exchange_pool[idx]))
+                    self.finish_exchange(actor["id"], ranked[:len(hidden_slots)])
+            elif self.phase in ("REACTION_WINDOW", "BLOCK_WINDOW", "BLOCK_REACTION_WINDOW"):
+                self._bot_react()
+
+    def _bot_take_turn(self, bot):
+        targets = [p for p in self.alive_players() if p["id"] != bot["id"]]
+        if not targets:
+            return
+        targets_sorted = sorted(targets, key=lambda t: (sum(1 for c in t["cards"] if not c["revealed"]), t["coins"]), reverse=True)
+        target = targets_sorted[0]
+        my_chars = {c["char"] for c in bot["cards"] if not c["revealed"]}
+        is_bluffer = (bot.get("profile") == "bluffer")
+
+        if bot["coins"] >= 10:
+            atype = "COUP"
+        elif bot["coins"] >= 7 and (not is_bluffer or random.random() < 0.85):
+            atype = "COUP"
+        elif "assassino" in my_chars and bot["coins"] >= 3 and random.random() < 0.78:
+            atype = "ASSASSINATE"
+        elif "duque" in my_chars and random.random() < 0.8:
+            atype = "TAX"
+        elif "capitao" in my_chars and any(t["coins"] > 0 for t in targets) and random.random() < 0.75:
+            rich = [t for t in targets_sorted if t["coins"] > 0]
+            target = rich[0]
+            atype = "STEAL"
+        elif "embaixador" in my_chars and random.random() < 0.4:
+            atype = "EXCHANGE"
+        elif is_bluffer and random.random() < 0.42:
+            opts = ["TAX", "EXCHANGE"]
+            if bot["coins"] >= 3:
+                opts.append("ASSASSINATE")
+            if any(t["coins"] > 0 for t in targets):
+                opts.append("STEAL")
+            atype = random.choice(opts)
+            if atype == "STEAL":
+                target = [t for t in targets_sorted if t["coins"] > 0][0]
+        elif (not is_bluffer) and random.random() < 0.12:
+            atype = random.choice(["TAX", "FOREIGN_AID"])
+        else:
+            atype = "FOREIGN_AID" if random.random() < 0.3 else "INCOME"
+
+        self.perform_action(bot["id"], atype, target["id"])
+
+    def _bot_react(self):
+        act = self.pending
+        for b in [p for p in self.alive_players() if p["is_bot"]]:
+            bid = b["id"]
+            is_bluffer = (b.get("profile") == "bluffer")
+            my_chars = {c["char"] for c in b["cards"] if not c["revealed"]}
+            hidden_count = sum(1 for c in b["cards"] if not c["revealed"])
+
+            if self.phase == "BLOCK_WINDOW" and bid == act["target"]:
+                possible = [c for c in ACTION_META[act["type"]]["blockers"] if c in my_chars]
+                if possible:
+                    self.block_action(bid, possible[0])
+                elif act["type"] == "ASSASSINATE" and (hidden_count == 1 or (is_bluffer and random.random() < 0.38)):
+                    self.block_action(bid, "condessa")
+                elif act["type"] == "STEAL" and is_bluffer and random.random() < 0.25:
+                    self.block_action(bid, random.choice(["capitao", "embaixador"]))
+                else:
+                    self.pass_reaction(bid)
+                return
+
+            elif self.phase == "REACTION_WINDOW" and bid != act["actor"] and bid not in self.passed:
+                claimed = ACTION_META[act["type"]]["claim"]
+                if claimed and self._count_known_cards(b, claimed) >= 3:
+                    self.challenge(bid)
+                    return
+
+                if bid == act["target"]:
+                    possible = [c for c in ACTION_META[act["type"]]["blockers"] if c in my_chars]
+                    if possible:
+                        self.block_action(bid, possible[0])
+                        return
+                    if act["type"] == "ASSASSINATE" and (hidden_count == 1 or (is_bluffer and random.random() < 0.38)):
+                        self.block_action(bid, "condessa")
+                        return
+                    if act["type"] == "STEAL" and is_bluffer and random.random() < 0.22:
+                        self.block_action(bid, random.choice(["capitao", "embaixador"]))
+                        return
+
+                if act["type"] == "FOREIGN_AID":
+                    if "duque" in my_chars and random.random() < 0.85:
+                        self.block_action(bid, "duque")
+                        return
+                    if is_bluffer and random.random() < 0.22:
+                        self.block_action(bid, "duque")
+                        return
+
+                chal_prob = 0.20 if is_bluffer else 0.08
+                if claimed and random.random() < chal_prob:
+                    self.challenge(bid)
+                    return
+
+                self.pass_reaction(bid)
+                return
+
+            elif self.phase == "BLOCK_REACTION_WINDOW" and bid != act["blocker"] and bid not in self.passed:
+                claimed = act["block_char"]
+                if claimed and self._count_known_cards(b, claimed) >= 3:
+                    self.challenge(bid)
+                    return
+                chal_prob = 0.22 if is_bluffer else 0.09
+                if act["actor"] == bid and random.random() < (chal_prob + 0.12):
+                    self.challenge(bid)
+                    return
+                if random.random() < chal_prob:
+                    self.challenge(bid)
+                    return
+                self.pass_reaction(bid)
+                return
+
+    def serialize(self, viewer_id):
+        with self.lock:
+            players_view = []
+            for idx, p in enumerate(self.players):
+                is_me = p["id"] == viewer_id
+                cards_view = []
+                for c in p["cards"]:
+                    if c["revealed"] or is_me or self.phase == "GAME_OVER":
+                        cards_view.append({"char": c["char"], "revealed": c["revealed"]})
+                    else:
+                        cards_view.append({"char": None, "revealed": False})
+                players_view.append({
+                    "id": p["id"],
+                    "name": p["name"],
+                    "is_bot": p["is_bot"],
+                    "profile": p.get("profile"),
+                    "coins": p["coins"],
+                    "alive": p["alive"],
+                    "cards": cards_view,
+                    "is_turn": (self.phase != "LOBBY" and idx == (self.turn_idx % len(self.players))),
+                })
+
+            waiting_for = []
+            if self.phase == "REACTION_WINDOW" and self.pending:
+                waiting_for = [p["name"] for p in self.alive_players() if p["id"] != self.pending["actor"] and p["id"] not in self.passed]
+            elif self.phase == "BLOCK_WINDOW" and self.pending:
+                t = self.get_player(self.pending["target"])
+                if t:
+                    waiting_for = [t["name"]]
+            elif self.phase == "BLOCK_REACTION_WINDOW" and self.pending:
+                waiting_for = [p["name"] for p in self.alive_players() if p["id"] != self.pending["blocker"] and p["id"] not in self.passed]
+            elif self.phase == "CHALLENGE_REVEAL" and self.challenge_ctx:
+                acc = self.get_player(self.challenge_ctx["accused_id"])
+                if acc:
+                    waiting_for = [acc["name"]]
+            elif self.phase == "EVENT_ACK" and self.event_ctx:
+                waiting_for = [h["name"] for h in self.alive_humans() if h["id"] not in self.event_ctx["ack_by"]]
+
+            event_view = None
+            if self.phase == "EVENT_ACK" and self.event_ctx:
+                event_view = {
+                    "title": self.event_ctx["title"],
+                    "detail": self.event_ctx["detail"],
+                    "card_char": self.event_ctx.get("card_char"),
+                    "card_anim": self.event_ctx.get("card_anim"),
+                    "acked": viewer_id in self.event_ctx["ack_by"],
+                }
+
+            chal_view = None
+            if self.phase == "CHALLENGE_REVEAL" and self.challenge_ctx:
+                acc = self.get_player(self.challenge_ctx["accused_id"])
+                has_it = None
+                if viewer_id == self.challenge_ctx["accused_id"] and acc:
+                    has_it = any((not c["revealed"]) and c["char"] == self.challenge_ctx["claimed"] for c in acc["cards"])
+                chal_view = {
+                    "scope": self.challenge_ctx["scope"],
+                    "challenger_id": self.challenge_ctx["challenger_id"],
+                    "accused_id": self.challenge_ctx["accused_id"],
+                    "claimed": self.challenge_ctx["claimed"],
+                    "has_it": has_it,
+                }
+
+            actor = self.current_player()
+            return {
+                "phase": self.phase,
+                "max_players": MAX_PLAYERS,
+                "players": players_view,
+                "deck_count": len(self.deck),
+                "current_player_id": actor["id"] if actor else None,
+                "pending": self.pending,
+                "challenge": chal_view,
+                "lose_player_id": self.lose_ctx["player_id"] if self.lose_ctx else None,
+                "lose_reason": self.lose_ctx.get("reason", "") if self.lose_ctx else "",
+                "event": event_view,
+                "last_event_text": self.last_event_text,
+                "exchange_pool": self.exchange_pool if (self.phase == "AMBASSADOR_EXCHANGE" and actor and actor["id"] == viewer_id) else [],
+                "passed": list(self.passed),
+                "waiting_for": waiting_for,
+                "logs": self.logs,
+                "winner_id": self.winner_id,
+            }
+
+
+GAME = CoupGame()
+
+
+def timer_loop():
+    while True:
+        time.sleep(0.25)
+        GAME.tick()
+
+
+class CoupHandler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+    def _send_json(self, data, status=200):
+        body = json.dumps(data).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_json(self):
+        length = int(self.headers.get("Content-Length", 0))
+        raw = self.rfile.read(length) if length > 0 else b"{}"
+        return json.loads(raw.decode("utf-8"))
+
+    def do_GET(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        if path == "/" or path == "/index.html":
+            idx_path = os.path.join(BASE_DIR, "index.html")
+            if not os.path.exists(idx_path):
+                self.send_error(404, "index.html not found")
+                return
+            with open(idx_path, "rb") as f:
+                data = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
+        if path == "/api/assets":
+            self._send_json(find_card_assets())
+            return
+
+        if path.startswith("/assets/"):
+            fname = urllib.parse.unquote(os.path.basename(path[len("/assets/"):]))
+            fpath = os.path.join(ASSETS_DIR, fname)
+            if not os.path.isfile(fpath):
+                alt = os.path.join(BASE_DIR, fname)
+                if os.path.isfile(alt):
+                    fpath = alt
+                elif fname == "mesa.jpg":
+                    for folder in (ASSETS_DIR, BASE_DIR):
+                        if os.path.isdir(folder):
+                            for f in os.listdir(folder):
+                                if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+                                    fpath = os.path.join(folder, f)
+                                    break
+                        if os.path.isfile(fpath):
+                            break
+            if not os.path.isfile(fpath):
+                self.send_error(404)
+                return
+            ext = os.path.splitext(fpath)[1].lower()
+            ctype = {
+                ".jpg": "image/jpeg",
+                ".jpeg": "image/jpeg",
+                ".png": "image/png",
+                ".webp": "image/webp",
+            }.get(ext, "application/octet-stream")
+            with open(fpath, "rb") as f:
+                data = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
+        if path == "/api/state":
+            qs = urllib.parse.parse_qs(parsed.query)
+            pid = qs.get("pid", [""])[0]
+            self._send_json(GAME.serialize(pid))
+            return
+
+        self.send_error(404)
+
+    def do_POST(self):
+        path = urllib.parse.urlparse(self.path).path
+        data = self._read_json()
+
+        if path == "/api/join":
+            pid, err = GAME.add_player(data.get("name"), is_bot=bool(data.get("is_bot", False)))
+            self._send_json({"ok": not err, "pid": pid, "error": err}, 200 if not err else 400)
+            return
+
+        if path == "/api/solo":
+            pid, err = GAME.start_solo(data.get("name"))
+            self._send_json({"ok": not err, "pid": pid, "error": err}, 200 if not err else 400)
+            return
+
+        if path == "/api/kick":
+            ok, err = GAME.remove_player(data.get("pid"))
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
+            return
+
+        if path == "/api/start":
+            ok, err = GAME.start_game()
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
+            return
+
+        if path == "/api/reset":
+            GAME.reset_to_lobby()
+            self._send_json({"ok": True})
+            return
+
+        if path == "/api/action":
+            ok, err = GAME.perform_action(data.get("pid"), data.get("type"), data.get("target_id"))
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
+            return
+
+        if path == "/api/pass":
+            ok, err = GAME.pass_reaction(data.get("pid"))
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
+            return
+
+        if path == "/api/ack":
+            ok, err = GAME.ack_event(data.get("pid"))
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
+            return
+
+        if path == "/api/block":
+            ok, err = GAME.block_action(data.get("pid"), data.get("char"))
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
+            return
+
+        if path == "/api/challenge":
+            ok, err = GAME.challenge(data.get("pid"))
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
+            return
+
+        if path == "/api/prove_challenge":
+            ok, err = GAME.prove_challenge(data.get("pid"))
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
+            return
+
+        if path == "/api/lose_card":
+            ok, err = GAME.choose_lose_card(data.get("pid"), int(data.get("card_idx", -1)))
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
+            return
+
+        if path == "/api/exchange":
+            ok, err = GAME.finish_exchange(data.get("pid"), data.get("keep_indices", []))
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
+            return
+
+        self.send_error(404)
+
+
+if __name__ == "__main__":
+    os.makedirs(ASSETS_DIR, exist_ok=True)
+    threading.Thread(target=timer_loop, daemon=True).start()
+    server = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), CoupHandler)
+    print(f"Coup online rodando na porta {PORT}")
+    server.serve_forever()
