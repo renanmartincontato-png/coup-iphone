@@ -74,7 +74,7 @@
     button.info { background: var(--capitao); border-color: #213e56; color: #fff; }
     button.icon-btn { padding: 6px 9px; font-size: 12px; border-radius: 8px; }
 
-    .app-wrap { max-width: 540px; margin: 0 auto; padding: 10px 12px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 11px; }
+    .app-wrap { max-width: 540px; margin: 0 auto; padding: 10px 10px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
 
     .parchment-box {
       position: relative;
@@ -84,6 +84,10 @@
       border-radius: 14px;
       padding: 15px 14px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 3px rgba(196, 181, 151, 0.35);
+    }
+    .parchment-box.highlight-ack {
+      border: 2.5px solid var(--gold);
+      box-shadow: 0 0 26px rgba(207, 161, 60, 0.45), 0 8px 24px rgba(0,0,0,0.55);
     }
     .parchment-box::before, .parchment-box::after {
       content: ""; position: absolute; width: 24px; height: 24px; pointer-events: none;
@@ -96,7 +100,7 @@
       background: linear-gradient(180deg, var(--table-card), #18212e);
       border: 1px solid var(--table-border);
       border-radius: 14px;
-      padding: 12px;
+      padding: 12px 10px;
       box-shadow: 0 6px 18px rgba(0,0,0,0.35);
     }
 
@@ -134,15 +138,15 @@
     .opp-card {
       background: linear-gradient(180deg, #212d3d, #192230);
       border: 2px solid var(--table-border);
-      border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 7px;
+      border-radius: 12px; padding: 7px; display: flex; flex-direction: column; gap: 6px;
       transition: border-color 0.2s, box-shadow 0.2s;
     }
     .opp-card.turn { border-color: var(--gold); box-shadow: 0 0 14px rgba(207, 161, 60, 0.35); }
     .opp-card.targeted { border-color: var(--crimson); background: linear-gradient(180deg, #321e26, #25171d); }
     .opp-card.dead { opacity: 0.42; filter: grayscale(0.85); }
     .opp-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; }
-    .opp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
-    .opp-cards { display: flex; gap: 6px; justify-content: center; }
+    .opp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 105px; }
+    .opp-cards { display: flex; gap: 5px; justify-content: center; }
 
     .coins-wrap { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
     .coin {
@@ -155,34 +159,49 @@
     .coin.silver { background: radial-gradient(circle at 30% 30%, #f0f2f5, #9da5b0 80%); color: #2b3038; border: 1px solid #6b727d; }
     .coin-total { font-size: 12px; font-weight: 800; color: #f5d87d; margin-left: 2px; }
 
+    /* Cartas MAIORES (responsivas ao tamanho do iPhone) */
     .art-card {
-      position: relative; width: 52px; height: 75px; border-radius: 7px; overflow: hidden;
+      position: relative;
+      width: clamp(66px, 18.5vw, 96px);
+      aspect-ratio: 52 / 75;
+      border-radius: 8px; overflow: hidden;
       border: 2px solid #dcd3bf; background: var(--parchment); flex-shrink: 0;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+      box-shadow: 0 3px 9px rgba(0,0,0,0.48);
     }
-    .art-card.hand { width: 118px; height: 170px; border-radius: 11px; border-width: 2.5px; }
-    .art-card.pool { width: 80px; height: 116px; border-radius: 9px; border-width: 2px; }
+    .art-card.hand {
+      width: 100%; height: 100%;
+      border-radius: 12px; border-width: 2.5px;
+    }
+    .art-card.pool {
+      width: clamp(92px, 24vw, 120px);
+      aspect-ratio: 52 / 75;
+      border-radius: 10px; border-width: 2px;
+    }
     .art-card.revealed { border-color: var(--crimson); }
     .art-card.selectable { border-color: var(--gold); box-shadow: 0 0 16px rgba(207, 161, 60, 0.75); cursor: pointer; }
     .art-card.selected { border-color: var(--emerald); box-shadow: 0 0 16px rgba(44, 107, 64, 0.85); transform: translateY(-5px); }
     .art-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .art-fallback {
       width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;
-      padding: 4px; font-family: "Cinzel", Georgia, serif; font-weight: 800; font-size: 10px; color: var(--ink);
+      padding: 4px; font-family: "Cinzel", Georgia, serif; font-weight: 800; font-size: 11px; color: var(--ink);
       background: linear-gradient(180deg, var(--parchment) 70%, var(--teal) 100%);
     }
-    .art-card.hand .art-fallback { font-size: 14px; }
+    .art-card.hand .art-fallback { font-size: 16px; }
 
     .dead-tag {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-14deg);
       background: rgba(155, 42, 45, 0.92); color: #fff8f0;
       border: 1.5px solid #fff8f0; border-radius: 4px;
-      font-family: "Cinzel", Georgia, serif; font-size: 8.5px; font-weight: 800; letter-spacing: 0.8px;
-      padding: 2px 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.45); pointer-events: none;
+      font-family: "Cinzel", Georgia, serif; font-size: 10px; font-weight: 800; letter-spacing: 0.8px;
+      padding: 3px 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.45); pointer-events: none;
     }
-    .art-card.hand .dead-tag { font-size: 12px; padding: 3px 8px; border-width: 2px; }
+    .art-card.hand .dead-tag { font-size: 14px; padding: 4px 10px; border-width: 2px; }
 
-    .flip-wrap { width: 118px; height: 170px; perspective: 900px; -webkit-perspective: 900px; }
+    .flip-wrap {
+      width: clamp(138px, 40vw, 186px);
+      aspect-ratio: 52 / 75;
+      perspective: 900px; -webkit-perspective: 900px;
+    }
     .flip-inner {
       position: relative; width: 100%; height: 100%;
       transition: transform 0.48s cubic-bezier(.22,.61,.36,1);
@@ -192,18 +211,28 @@
     .flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
     .flip-back { transform: rotateY(180deg); }
 
-    .banner-title { font-family: "Cinzel", Georgia, serif; font-size: 16px; font-weight: 800; color: var(--crimson); margin-bottom: 4px; text-align: center; }
-    .banner-sub { font-size: 13.5px; color: var(--ink); line-height: 1.38; text-align: center; }
+    .banner-title { font-family: "Cinzel", Georgia, serif; font-size: 16px; font-weight: 800; color: var(--crimson); margin-bottom: 5px; text-align: center; }
+    .banner-sub { font-size: 14px; color: var(--ink); line-height: 1.4; text-align: center; font-weight: 500; }
     .wait-pill {
       margin-top: 9px; padding: 6px 10px; border-radius: 8px;
       background: rgba(155, 195, 189, 0.42); border: 1px solid var(--teal-deep);
       font-size: 12px; color: #193834; font-weight: 700; text-align: center;
     }
-    .react-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 11px; }
-    .react-btns button.full { grid-column: span 2; }
+    .react-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .react-btns button.full { grid-column: span 2; font-size: 15px; padding: 12px; }
+
+    .mini-log {
+      background: rgba(16, 23, 32, 0.72);
+      border: 1px solid var(--table-border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .mini-log-line { font-size: 11.5px; color: #9fb0c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini-log-line.latest { color: #f4efe3; font-weight: 600; }
 
     .hand-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .hand-cards { display: flex; justify-content: center; gap: 18px; }
+    .hand-cards { display: flex; justify-content: center; gap: 12px; }
 
     .target-pill { font-size: 12px; color: #c7d1de; text-align: center; margin-bottom: 9px; }
     .target-pill b { color: #f1787b; }
@@ -260,7 +289,7 @@
       <div class="serif" style="font-size:18px; font-weight:800; color:var(--crimson); text-align:center;">A Corte — Até 5 Jogadores</div>
 
       <div id="join-controls" class="col">
-        <input type="text" id="player-name" placeholder="Seu nome (ex: João)" maxlength="16" />
+        <input type="text" id="player-name" placeholder="Seu nome (ex: Renan)" maxlength="16" />
         <button class="primary" onclick="joinGame()">Entrar com Amigos</button>
       </div>
 
@@ -269,7 +298,6 @@
         <button class="icon-btn" onclick="leaveLobby()" style="background:#fffdf8; color:var(--ink); border-color:var(--parchment-border);">Sair</button>
       </div>
 
-      <!-- MODO SOLO VS MÁQUINA -->
       <div class="solo-card" id="solo-card">
         <button class="solo-btn" onclick="startSolo()">🤖 Jogar Sozinho vs Máquina (2 Robôs)</button>
         <div class="bot-desc">
@@ -302,6 +330,7 @@
     <section id="game-view" class="col" style="display:none;">
       <div class="opponents-grid" id="opponents-grid"></div>
       <div class="parchment-box" id="banner"></div>
+      <div class="mini-log" id="mini-log"></div>
 
       <div class="dark-box" id="hand-box">
         <div class="hand-header">
@@ -339,7 +368,7 @@
   <div class="modal-bg" id="log-modal" onclick="if(event.target===this) closeSheet('log-modal')">
     <div class="sheet">
       <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-        <h3 style="margin:0;">Histórico da Corte</h3>
+        <h3 style="margin:0;">Histórico Completo</h3>
         <button class="icon-btn danger" onclick="resetLobby()">Reiniciar Mesa</button>
       </div>
       <div id="log-list"></div>
@@ -350,11 +379,11 @@
   <script>
     const CHAR_NAMES = { duque: "Duque", capitao: "Capitão", assassino: "Assassino", condessa: "Condessa", embaixador: "Embaixador" };
     const ACTION_LABELS = {
-      FOREIGN_AID: "Ajuda Externa (+2)",
-      TAX: "Taxas · Duque (+3)",
-      STEAL: "Extorquir · Capitão",
-      ASSASSINATE: "Assassinar · Assassino",
-      EXCHANGE: "Trocar · Embaixador",
+      FOREIGN_AID: "Ajuda Externa (+2 moedas)",
+      TAX: "Taxas — Duque (+3 moedas)",
+      STEAL: "Extorquir — Capitão",
+      ASSASSINATE: "Assassinar — Assassino",
+      EXCHANGE: "Trocar — Embaixador",
     };
 
     let myPid = localStorage.getItem("coup_iphone_pid") || "";
@@ -487,7 +516,7 @@
 
     async function startSolo() {
       const name = document.getElementById("player-name").value.trim() || "Você";
-      const res = await api("/api/solo", { name, pid: myPid });
+      const res = await api("/api/solo", { name });
       myPid = res.pid;
       localStorage.setItem("coup_iphone_pid", myPid);
       poll();
@@ -500,10 +529,7 @@
       poll();
     }
 
-    async function addBot() {
-      await api("/api/join", { is_bot: true });
-      poll();
-    }
+    async function addBot() { await api("/api/join", { is_bot: true }); poll(); }
 
     async function kick(pid) {
       await api("/api/kick", { pid });
@@ -523,6 +549,7 @@
 
     async function doAction(type) { await api("/api/action", { pid: myPid, type, target_id: selectedTargetId }); poll(); }
     async function doPass() { await api("/api/pass", { pid: myPid }); poll(); }
+    async function doAck() { await api("/api/ack", { pid: myPid }); poll(); }
     async function doChallenge() { await api("/api/challenge", { pid: myPid }); poll(); }
     async function doBlock(char) { await api("/api/block", { pid: myPid, char }); poll(); }
     async function doLoseCard(idx) { await api("/api/lose_card", { pid: myPid, card_idx: idx }); poll(); }
@@ -613,7 +640,7 @@
 
     function checkTurnAlert(state, me) {
       if (!me || !me.alive || state.phase === "LOBBY") return;
-      const alertKey = `${state.phase}|${state.current_player_id}|${state.pending?.actor||""}|${state.pending?.blocker||""}|${state.lose_player_id||""}`;
+      const alertKey = `${state.phase}|${state.current_player_id}|${state.pending?.actor||""}|${state.pending?.blocker||""}|${state.lose_player_id||""}|${state.event?.detail||""}`;
       if (alertKey === lastAlertKey) return;
       lastAlertKey = alertKey;
       const needsMe =
@@ -621,6 +648,7 @@
         (state.phase === "CHOOSE_LOSE_CARD" && state.lose_player_id === myPid) ||
         (state.phase === "AMBASSADOR_EXCHANGE" && state.current_player_id === myPid) ||
         (state.phase === "BLOCK_WINDOW" && state.pending?.target === myPid) ||
+        (state.phase === "EVENT_ACK" && state.event && !state.event.acked) ||
         (state.phase === "REACTION_WINDOW" && state.pending?.actor !== myPid && !state.passed.includes(myPid)) ||
         (state.phase === "BLOCK_REACTION_WINDOW" && state.pending?.blocker !== myPid && !state.passed.includes(myPid));
       if (needsMe) playChime();
@@ -678,6 +706,11 @@
         }
         return;
       }
+
+      const recent = state.logs.slice(-3);
+      document.getElementById("mini-log").innerHTML = recent.map((line, i) =>
+        `<div class="mini-log-line ${i === recent.length - 1 ? "latest" : ""}">${line}</div>`
+      ).join("");
 
       const aliveOthers = state.players.filter(p => p.alive && p.id !== myPid);
       if (!aliveOthers.some(p => p.id === selectedTargetId)) selectedTargetId = aliveOthers[0]?.id || null;
@@ -756,12 +789,23 @@
 
     function renderBanner(state, me) {
       const b = document.getElementById("banner");
+      b.className = `parchment-box ${state.phase === "EVENT_ACK" ? "highlight-ack" : ""}`;
       b.innerHTML = "";
       const title = document.createElement("div"); title.className = "banner-title";
       const sub = document.createElement("div"); sub.className = "banner-sub";
       const row = document.createElement("div"); row.className = "react-btns";
 
-      if (state.phase === "TURN_ACTION") {
+      if (state.phase === "EVENT_ACK" && state.event) {
+        title.textContent = state.event.title;
+        sub.textContent = state.event.detail;
+        if (me && me.alive && !state.event.acked) {
+          const btnOk = document.createElement("button");
+          btnOk.className = "primary full";
+          btnOk.textContent = "👍 OK, continuar";
+          btnOk.onclick = doAck;
+          row.appendChild(btnOk);
+        }
+      } else if (state.phase === "TURN_ACTION") {
         const curName = getPlayerName(state, state.current_player_id);
         title.textContent = state.current_player_id === myPid ? "Sua Vez de Jogar" : `Vez de ${curName}`;
         sub.textContent = (state.current_player_id === myPid && me?.coins >= 10)
@@ -770,11 +814,22 @@
       } else if (state.phase === "REACTION_WINDOW") {
         const p = state.pending;
         const actorName = getPlayerName(state, p.actor);
-        const targetTxt = p.target ? ` em ${getPlayerName(state, p.target)}` : "";
-        title.textContent = `${actorName} → ${ACTION_LABELS[p.type]}${targetTxt}`;
+        const targetName = p.target ? getPlayerName(state, p.target) : "";
+        title.textContent = p.target
+          ? `${actorName} → ${ACTION_LABELS[p.type]} em ${targetName}`
+          : `${actorName} → ${ACTION_LABELS[p.type]}`;
+
         const canReact = me && me.alive && myPid !== p.actor;
         const passed = state.passed.includes(myPid);
-        sub.textContent = canReact ? (passed ? "Você já aceitou." : "Blefe ou verdade? Aceitar, contestar ou bloquear?") : "Aguardando a mesa decidir...";
+        if (myPid === p.actor) {
+          sub.textContent = "Aguardando os outros jogadores aceitarem, contestarem ou bloquearem...";
+        } else if (passed) {
+          sub.textContent = "Você já aceitou esta jogada.";
+        } else if (myPid === p.target) {
+          sub.textContent = "Você é o alvo! Pode Permitir, Contestar o blefe ou Bloquear:";
+        } else {
+          sub.textContent = "Blefe ou verdade? Você pode Permitir ou Contestar:";
+        }
 
         if (canReact && !passed) {
           const bPass = document.createElement("button");
@@ -812,7 +867,7 @@
         const targetName = getPlayerName(state, p.target);
         title.textContent = `${targetName} pode bloquear`;
         if (myPid === p.target && me?.alive) {
-          sub.textContent = "A contestação falhou! Deseja bloquear?";
+          sub.textContent = "A contestação falhou! Você ainda pode bloquear:";
           const bPass = document.createElement("button");
           bPass.className = "full"; bPass.textContent = "Não bloquear"; bPass.onclick = doPass;
           row.appendChild(bPass);
@@ -826,7 +881,7 @@
             row.appendChild(bBlk);
           });
         } else {
-          sub.textContent = `Aguardando decisão de ${targetName}...`;
+          sub.textContent = `Aguardando decisão de bloqueio de ${targetName}...`;
         }
       } else if (state.phase === "BLOCK_REACTION_WINDOW") {
         const p = state.pending;
@@ -834,7 +889,7 @@
         title.textContent = `${blockerName} bloqueou com ${CHAR_NAMES[p.block_char]}!`;
         const canReact = me && me.alive && myPid !== p.blocker;
         const passed = state.passed.includes(myPid);
-        sub.textContent = canReact ? (passed ? "Você já aceitou o bloqueio." : "Aceitar bloqueio ou contestar?") : "Aguardando reação da mesa...";
+        sub.textContent = canReact ? (passed ? "Você já aceitou o bloqueio." : "Aceitar o bloqueio ou contestar?") : "Aguardando reação da mesa...";
         if (canReact && !passed) {
           const bPass = document.createElement("button");
           bPass.className = "success"; bPass.textContent = "✅ Aceitar"; bPass.onclick = doPass;
@@ -845,8 +900,10 @@
         }
       } else if (state.phase === "CHOOSE_LOSE_CARD") {
         const loserName = getPlayerName(state, state.lose_player_id);
-        title.textContent = state.lose_player_id === myPid ? "Você perdeu uma influência!" : `${loserName} está escolhendo carta...`;
-        sub.textContent = state.lose_player_id === myPid ? "Toque em uma das suas cartas abaixo para revelar." : "";
+        title.textContent = state.lose_player_id === myPid ? "Escolha uma Carta para Perder!" : `${loserName} está escolhendo carta...`;
+        sub.textContent = state.lose_player_id === myPid
+          ? (state.lose_reason || "Toque em uma das suas cartas abaixo para revelar.")
+          : (state.lose_reason ? `${loserName} precisa revelar uma influência.` : "");
       } else if (state.phase === "AMBASSADOR_EXCHANGE") {
         const curName = getPlayerName(state, state.current_player_id);
         title.textContent = state.current_player_id === myPid ? "Troca do Embaixador" : `${curName} está trocando cartas...`;
@@ -869,6 +926,7 @@
       } else if (state.phase === "GAME_OVER") {
         const wName = getPlayerName(state, state.winner_id);
         title.textContent = `🏆 ${wName} venceu a partida!`;
+        sub.textContent = state.last_event_text || "Todos os outros jogadores foram eliminados.";
         const btn = document.createElement("button");
         btn.className = "primary full"; btn.textContent = "Jogar Novamente"; btn.onclick = resetLobby;
         row.appendChild(btn);
@@ -878,7 +936,9 @@
       if (state.waiting_for && state.waiting_for.length) {
         const wp = document.createElement("div");
         wp.className = "wait-pill";
-        wp.textContent = `⏳ Falta responder: ${state.waiting_for.join(", ")}`;
+        wp.textContent = state.phase === "EVENT_ACK"
+          ? `⏳ Aguardando OK: ${state.waiting_for.join(", ")}`
+          : `⏳ Falta responder: ${state.waiting_for.join(", ")}`;
         b.appendChild(wp);
       }
       if (row.children.length) b.appendChild(row);
