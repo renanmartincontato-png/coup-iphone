@@ -24,6 +24,14 @@ CHAR_NAMES = {
     "embaixador": "Embaixador",
 }
 
+CHAR_ARTICLES = {
+    "duque": "o Duque",
+    "capitao": "o Capitão",
+    "assassino": "o Assassino",
+    "condessa": "a Condessa",
+    "embaixador": "o Embaixador",
+}
+
 PRESSURE_LINES = [
     "Tem certeza disso? Vai arriscar sua carta?",
     "Olha bem nos meus olhos... vai pagar pra ver?",
@@ -32,6 +40,17 @@ PRESSURE_LINES = [
     "Vai perder influência à toa, hein...",
     "Pensa bem antes de virar essa carta!",
 ]
+
+
+def make_challenge_line(claimed_char):
+    art = CHAR_ARTICLES[claimed_char]
+    return random.choice([
+        f"Você não é {art}!",
+        f"Duvido que você seja {art}!",
+        f"Mentira! Você não tem {art}!",
+        f"Quero ver provar que é {art}!",
+    ])
+
 
 ACTION_META = {
     "INCOME": {"label": "Renda", "claim": None, "blockers": [], "target": False},
@@ -643,12 +662,14 @@ class CoupGame:
                 if pid == act["actor"]:
                     return False, "Você não pode contestar a si mesmo."
                 accused = self.get_player(act["actor"])
-                self.log(f"⚡ {challenger['name']} contestou {accused['name']} ({CHAR_NAMES[claimed]})!")
+                chal_line = make_challenge_line(claimed)
+                self.log(f"⚡ {challenger['name']} contestou {accused['name']}: «{chal_line}»")
                 self.challenge_ctx = {
                     "scope": "ACTION",
                     "challenger_id": challenger["id"],
                     "accused_id": accused["id"],
                     "claimed": claimed,
+                    "challenge_line": chal_line,
                     "pressured": False,
                     "pressure_line": "",
                 }
@@ -664,12 +685,14 @@ class CoupGame:
                 if pid == act["blocker"]:
                     return False, "Você não pode contestar seu próprio bloqueio."
                 accused = self.get_player(act["blocker"])
-                self.log(f"⚡ {challenger['name']} contestou bloqueio de {accused['name']} ({CHAR_NAMES[claimed]})!")
+                chal_line = make_challenge_line(claimed)
+                self.log(f"⚡ {challenger['name']} contestou {accused['name']}: «{chal_line}»")
                 self.challenge_ctx = {
                     "scope": "BLOCK",
                     "challenger_id": challenger["id"],
                     "accused_id": accused["id"],
                     "claimed": claimed,
+                    "challenge_line": chal_line,
                     "pressured": False,
                     "pressure_line": "",
                 }
@@ -1097,6 +1120,7 @@ class CoupGame:
                     "challenger_id": self.challenge_ctx["challenger_id"],
                     "accused_id": self.challenge_ctx["accused_id"],
                     "claimed": self.challenge_ctx["claimed"],
+                    "challenge_line": self.challenge_ctx.get("challenge_line", ""),
                     "pressured": self.challenge_ctx["pressured"],
                     "pressure_line": self.challenge_ctx["pressure_line"],
                     "has_it": has_it,
