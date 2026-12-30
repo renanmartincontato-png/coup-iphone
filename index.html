@@ -30,6 +30,8 @@
       --assassino: #242129;
       --embaixador: #856f22;
       --condessa: #af3838;
+      --team-blue: #3b7db8;
+      --team-red: #b84245;
       --flourish: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cpath d='M2 14 C2 6 6 2 14 2 M6 10 C6 7 8 6 11 6 M2 2 L7 7' fill='none' stroke='%23231f24' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='4' r='1.3' fill='%23231f24'/%3E%3Ccircle cx='4' cy='16' r='1.3' fill='%23231f24'/%3E%3C/svg%3E");
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -65,7 +67,7 @@
       border: 1px solid var(--table-border); padding: 10px 12px; border-radius: 10px;
       font-size: 14px; font-weight: 600; cursor: pointer; transition: transform 0.12s, opacity 0.12s;
     }
-    button:active:not(:disabled) { transform: scale(0.97); opacity: 0.9; }
+    button:active:not(:disabled) { transform: scale(0.96); opacity: 0.9; }
     button:disabled { opacity: 0.35; }
     button.primary { background: var(--emerald); color: #fff; border-color: #215230; }
     button.solo-btn { background: linear-gradient(135deg, #2c5170, #1f3950); color: #fff; border-color: #182c3d; }
@@ -74,23 +76,31 @@
     button.info { background: var(--capitao); border-color: #213e56; color: #fff; }
     button.icon-btn { padding: 6px 9px; font-size: 12px; border-radius: 8px; }
 
-    .app-wrap { max-width: 540px; margin: 0 auto; padding: 10px 10px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+    .app-wrap { max-width: 540px; margin: 0 auto; padding: 10px 10px calc(26px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
 
+    /* Caixa central de Pergaminho MAIOR */
     .parchment-box {
       position: relative;
       background: linear-gradient(165deg, #f7f3e8 0%, var(--parchment) 55%, var(--parchment-2) 100%);
       color: var(--ink);
       border: 2px solid #2b262a;
       border-radius: 14px;
-      padding: 15px 14px;
+      padding: 16px 14px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 3px rgba(196, 181, 151, 0.35);
+    }
+    #banner.parchment-box {
+      min-height: 142px;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
     }
     .parchment-box.highlight-ack {
       border: 2.5px solid var(--gold);
-      box-shadow: 0 0 26px rgba(207, 161, 60, 0.45), 0 8px 24px rgba(0,0,0,0.55);
+      box-shadow: 0 0 28px rgba(207, 161, 60, 0.5), 0 8px 24px rgba(0,0,0,0.55);
     }
     .parchment-box::before, .parchment-box::after {
-      content: ""; position: absolute; width: 24px; height: 24px; pointer-events: none;
+      content: ""; position: absolute; width: 26px; height: 26px; pointer-events: none;
       background-image: var(--flourish); background-size: contain; background-repeat: no-repeat; opacity: 0.72;
     }
     .parchment-box::before { top: 6px; left: 6px; }
@@ -111,12 +121,18 @@
     .row { display: flex; gap: 8px; align-items: center; }
     .col { display: flex; flex-direction: column; gap: 10px; }
 
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #e3dac6; padding: 4px; border-radius: 10px; border: 1px solid var(--parchment-border); }
+    .mode-btn { background: transparent; color: var(--ink-muted); border: none; padding: 9px 6px; font-size: 12.5px; border-radius: 8px; }
+    .mode-btn.active { background: #263445; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.25); }
+
     .lobby-players { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
     .lobby-chip {
       display: flex; align-items: center; gap: 6px;
       background: #fffdf8; color: var(--ink); border: 1.5px solid var(--parchment-border);
       padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
     }
+    .lobby-chip.team-blue { border-color: var(--team-blue); background: #edf4fb; }
+    .lobby-chip.team-red { border-color: var(--team-red); background: #fcedee; }
     .lobby-chip button { background: #e8dfd0; color: var(--ink); border-color: var(--parchment-border); }
 
     .solo-card {
@@ -141,12 +157,18 @@
       border-radius: 12px; padding: 7px; display: flex; flex-direction: column; gap: 6px;
       transition: border-color 0.2s, box-shadow 0.2s;
     }
+    .opp-card.team-blue-card { border-left: 5px solid var(--team-blue); }
+    .opp-card.team-red-card { border-left: 5px solid var(--team-red); }
     .opp-card.turn { border-color: var(--gold); box-shadow: 0 0 14px rgba(207, 161, 60, 0.35); }
     .opp-card.targeted { border-color: var(--crimson); background: linear-gradient(180deg, #321e26, #25171d); }
     .opp-card.dead { opacity: 0.42; filter: grayscale(0.85); }
     .opp-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; }
     .opp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 105px; }
     .opp-cards { display: flex; gap: 5px; justify-content: center; }
+
+    .team-badge { display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; color: #fff; }
+    .team-badge.blue { background: var(--team-blue); }
+    .team-badge.red { background: var(--team-red); }
 
     .coins-wrap { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
     .coin {
@@ -159,7 +181,6 @@
     .coin.silver { background: radial-gradient(circle at 30% 30%, #f0f2f5, #9da5b0 80%); color: #2b3038; border: 1px solid #6b727d; }
     .coin-total { font-size: 12px; font-weight: 800; color: #f5d87d; margin-left: 2px; }
 
-    /* Cartas MAIORES (responsivas ao tamanho do iPhone) */
     .art-card {
       position: relative;
       width: clamp(66px, 18.5vw, 96px);
@@ -168,15 +189,8 @@
       border: 2px solid #dcd3bf; background: var(--parchment); flex-shrink: 0;
       box-shadow: 0 3px 9px rgba(0,0,0,0.48);
     }
-    .art-card.hand {
-      width: 100%; height: 100%;
-      border-radius: 12px; border-width: 2.5px;
-    }
-    .art-card.pool {
-      width: clamp(92px, 24vw, 120px);
-      aspect-ratio: 52 / 75;
-      border-radius: 10px; border-width: 2px;
-    }
+    .art-card.hand { width: 100%; height: 100%; border-radius: 12px; border-width: 2.5px; }
+    .art-card.pool { width: clamp(92px, 24vw, 120px); aspect-ratio: 52 / 75; border-radius: 10px; border-width: 2px; }
     .art-card.revealed { border-color: var(--crimson); }
     .art-card.selectable { border-color: var(--gold); box-shadow: 0 0 16px rgba(207, 161, 60, 0.75); cursor: pointer; }
     .art-card.selected { border-color: var(--emerald); box-shadow: 0 0 16px rgba(44, 107, 64, 0.85); transform: translateY(-5px); }
@@ -211,41 +225,90 @@
     .flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
     .flip-back { transform: rotateY(180deg); }
 
-    .banner-title { font-family: "Cinzel", Georgia, serif; font-size: 16px; font-weight: 800; color: var(--crimson); margin-bottom: 5px; text-align: center; }
-    .banner-sub { font-size: 14px; color: var(--ink); line-height: 1.4; text-align: center; font-weight: 500; }
+    /* Textos MAIORES na caixa central */
+    .banner-title { font-family: "Cinzel", Georgia, serif; font-size: 20px; line-height: 1.25; font-weight: 800; color: var(--crimson); margin-bottom: 8px; text-align: center; }
+    .banner-sub { font-size: 16px; color: var(--ink); line-height: 1.45; text-align: center; font-weight: 600; }
     .wait-pill {
-      margin-top: 9px; padding: 6px 10px; border-radius: 8px;
-      background: rgba(155, 195, 189, 0.42); border: 1px solid var(--teal-deep);
-      font-size: 12px; color: #193834; font-weight: 700; text-align: center;
+      margin-top: 11px; padding: 8px 12px; border-radius: 9px;
+      background: rgba(155, 195, 189, 0.45); border: 1px solid var(--teal-deep);
+      font-size: 13.5px; color: #15332f; font-weight: 700; text-align: center;
     }
-    .react-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-    .react-btns button.full { grid-column: span 2; font-size: 15px; padding: 12px; }
+    .react-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 14px; }
+    .react-btns button { font-size: 15.5px; padding: 13px 10px; }
+    .react-btns button.full { grid-column: span 2; font-size: 16px; padding: 14px; }
 
     .mini-log {
-      background: rgba(16, 23, 32, 0.72);
+      background: rgba(16, 23, 32, 0.78);
       border: 1px solid var(--table-border);
       border-radius: 10px;
-      padding: 7px 10px;
-      display: flex; flex-direction: column; gap: 3px;
+      padding: 8px 11px;
+      display: flex; flex-direction: column; gap: 4px;
     }
-    .mini-log-line { font-size: 11.5px; color: #9fb0c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mini-log-line.latest { color: #f4efe3; font-weight: 600; }
+    .mini-log-line { font-size: 12.5px; color: #9fb0c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini-log-line.latest { color: #f4efe3; font-weight: 700; }
 
     .hand-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .hand-cards { display: flex; justify-content: center; gap: 12px; }
 
-    .target-pill { font-size: 12px; color: #c7d1de; text-align: center; margin-bottom: 9px; }
-    .target-pill b { color: #f1787b; }
-    .actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .act-btn { text-align: left; padding: 10px 11px; font-size: 13px; line-height: 1.2; border-left-width: 5px; }
-    .act-btn small { display: block; font-weight: 400; color: #c9d2de; font-size: 11px; margin-top: 2px; }
-    .act-btn.full { grid-column: span 2; text-align: center; border-left-width: 1px; }
+    /* BARRA LATERAL SUSPENSA EM ELIPSES */
+    .floating-actions {
+      position: fixed;
+      right: 8px;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      z-index: 45;
+      display: none;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 7px;
+      pointer-events: none;
+    }
+    .floating-actions.visible { display: flex; }
+    .floating-actions > * { pointer-events: auto; }
 
-    .act-geral { background: #263445; border-color: #465b75; border-left-color: var(--teal); }
-    .act-duque { background: linear-gradient(135deg, #4b1d24, #331419); border-color: #6b2933; border-left-color: #d94a59; }
-    .act-capitao { background: linear-gradient(135deg, #1f3950, #162838); border-color: #355d80; border-left-color: #5ca2db; }
-    .act-assassino { background: linear-gradient(135deg, #27242c, #18161c); border-color: #4a4554; border-left-color: #9b95a8; }
-    .act-embaixador { background: linear-gradient(135deg, #463b18, #302810); border-color: #786426; border-left-color: #dcb649; }
+    .float-target {
+      background: rgba(16, 23, 32, 0.92);
+      border: 1.5px solid var(--crimson);
+      color: #ffd7da;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.55);
+      white-space: nowrap;
+    }
+    .ellipse-btn {
+      width: 136px;
+      border-radius: 999px;
+      padding: 10px 13px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      box-shadow: 0 5px 14px rgba(0,0,0,0.55);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      border-width: 1.5px;
+    }
+    .ellipse-btn .e-sub { font-size: 11px; opacity: 0.88; font-weight: 700; }
+    .float-collapse {
+      background: rgba(16, 23, 32, 0.9);
+      border: 1px solid var(--table-border);
+      color: var(--parchment);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+
+    .act-geral { background: rgba(38, 52, 69, 0.94); border-color: var(--teal); color: #f4efe3; }
+    .act-duque { background: rgba(122, 31, 41, 0.94); border-color: #e26472; color: #fff; }
+    .act-capitao { background: rgba(35, 67, 94, 0.94); border-color: #6bb2ea; color: #fff; }
+    .act-assassino { background: rgba(31, 28, 36, 0.95); border-color: #a9a2b8; color: #fff; }
+    .act-embaixador { background: rgba(107, 89, 26, 0.94); border-color: #e6c35c; color: #fff; }
+    .act-coup { background: rgba(155, 42, 45, 0.96); border-color: #ff999b; color: #fff; }
 
     .modal-bg { position: fixed; inset: 0; background: rgba(6, 10, 15, 0.8); display: none; align-items: flex-end; justify-content: center; z-index: 60; }
     .modal-bg.open { display: flex; }
@@ -286,11 +349,16 @@
     </div>
 
     <section class="parchment-box col" id="lobby-view">
-      <div class="serif" style="font-size:18px; font-weight:800; color:var(--crimson); text-align:center;">A Corte — Até 5 Jogadores</div>
+      <div class="serif" style="font-size:18px; font-weight:800; color:var(--crimson); text-align:center;">A Corte</div>
+
+      <div class="mode-switch">
+        <button class="mode-btn active" id="mode-ffa" onclick="setMode('ffa')">⚔️ Cada um por si (até 5)</button>
+        <button class="mode-btn" id="mode-teams" onclick="setMode('teams')">🤝 Em Equipes (2x2, 3x3, 4x4)</button>
+      </div>
 
       <div id="join-controls" class="col">
         <input type="text" id="player-name" placeholder="Seu nome (ex: Renan)" maxlength="16" />
-        <button class="primary" onclick="joinGame()">Entrar com Amigos</button>
+        <button class="primary" onclick="joinGame()">Entrar na Mesa</button>
       </div>
 
       <div id="me-joined-bar" style="display:none;" class="row">
@@ -299,17 +367,17 @@
       </div>
 
       <div class="solo-card" id="solo-card">
-        <button class="solo-btn" onclick="startSolo()">🤖 Jogar Sozinho vs Máquina (2 Robôs)</button>
-        <div class="bot-desc">
-          <b>🎩 Barão Valério:</b> estrategista cauteloso, raramente blefa e conta cartas.<br/>
-          <b>🎭 Lady Beatriz:</b> ousada e blefadora, pressiona a mesa e contesta bastante.
-        </div>
+        <button class="solo-btn" id="btn-solo" onclick="startSolo()">🤖 Jogar Sozinho vs Máquina</button>
+        <div class="bot-desc" id="solo-desc"></div>
       </div>
 
       <div>
         <div class="row" style="justify-content:space-between;">
-          <span style="font-size:12px; color:var(--ink-muted); font-weight:700;">Jogadores na mesa (<span id="lobby-count">0</span>/5):</span>
+          <span style="font-size:12px; color:var(--ink-muted); font-weight:700;" id="lobby-count-lbl">Jogadores na mesa (0/5):</span>
           <button class="icon-btn" id="btn-add-bot" onclick="addBot()" style="background:#fffdf8; color:var(--ink); border-color:var(--parchment-border);">+ Bot</button>
+        </div>
+        <div id="teams-hint" style="display:none; font-size:11.5px; color:var(--ink-muted); margin-top:4px;">
+          Toque no nome de um jogador para trocar de time (<b>🔵 Azul</b> / <b>🔴 Vermelho</b>).
         </div>
         <div class="lobby-players" id="lobby-players"></div>
       </div>
@@ -334,21 +402,20 @@
 
       <div class="dark-box" id="hand-box">
         <div class="hand-header">
-          <div class="row" style="gap:8px;">
+          <div class="row" style="gap:7px;">
             <span class="serif" style="font-weight:700; font-size:15px; color:var(--parchment);" id="my-name-lbl">Você</span>
+            <span id="my-team-badge"></span>
             <span id="my-coins-wrap"></span>
           </div>
           <button class="icon-btn" id="btn-privacy" onclick="togglePrivacy()">👁️ Esconder</button>
         </div>
         <div class="hand-cards" id="my-cards"></div>
       </div>
-
-      <div class="dark-box" id="actions-box">
-        <div class="target-pill" id="target-pill">Toque em um oponente acima para mirar</div>
-        <div class="actions-grid" id="actions-grid"></div>
-      </div>
     </section>
   </div>
+
+  <!-- ELIPSES SUSPENSAS NA LATERAL DIREITA -->
+  <div class="floating-actions" id="floating-actions"></div>
 
   <div class="modal-bg" id="rules-modal" onclick="if(event.target===this) closeSheet('rules-modal')">
     <div class="sheet">
@@ -361,6 +428,7 @@
       <div class="rule-item"><span class="rule-assassino">Assassino</span> — <b>Assassinar:</b> Pague 3 moedas. Alvo perde uma influência. <i>Pode ser bloqueado pela Condessa.</i></div>
       <div class="rule-item"><span class="rule-condessa">Condessa</span> — Bloqueia o assassino. <i>Não pode ser bloqueada.</i></div>
       <div class="rule-item"><span class="rule-embaixador">Embaixador</span> — <b>Trocar:</b> Compre 2 cartas e devolva 2 para o Baralho da Corte. <i>Também bloqueia o Capitão.</i></div>
+      <div class="rule-item"><b>🤝 Modo Equipes:</b> Não é permitido atacar, contestar ou bloquear um aliado. Vence a equipe que eliminar todos os adversários.</div>
       <button class="primary" style="width:100%; margin-top:14px;" onclick="closeSheet('rules-modal')">Fechar</button>
     </div>
   </div>
@@ -395,6 +463,8 @@
     let audioCtx = null;
     let lastAlertKey = "";
     let lastHandSig = "";
+    let actionsCollapsed = false;
+    let wasMyTurn = false;
 
     const cardImages = { verso: null, duque: null, capitao: null, assassino: null, condessa: null, embaixador: null };
     const MESA_CROPS = {
@@ -506,6 +576,9 @@
       return data;
     }
 
+    async function setMode(mode) { await api("/api/mode", { mode }); poll(); }
+    async function switchTeam(pid) { await api("/api/switch_team", { pid }); poll(); }
+
     async function joinGame() {
       const name = document.getElementById("player-name").value.trim() || "Jogador";
       const res = await api("/api/join", { name });
@@ -516,7 +589,8 @@
 
     async function startSolo() {
       const name = document.getElementById("player-name").value.trim() || "Você";
-      const res = await api("/api/solo", { name });
+      const mode = lastState?.game_mode || "ffa";
+      const res = await api("/api/solo", { name, mode });
       myPid = res.pid;
       localStorage.setItem("coup_iphone_pid", myPid);
       poll();
@@ -638,20 +712,86 @@
       return state.players.find(p => p.id === pid)?.name || "?";
     }
 
+    function isAlly(state, p1, p2) {
+      return state.game_mode === "teams" && p1 && p2 && p1.team === p2.team;
+    }
+
     function checkTurnAlert(state, me) {
       if (!me || !me.alive || state.phase === "LOBBY") return;
       const alertKey = `${state.phase}|${state.current_player_id}|${state.pending?.actor||""}|${state.pending?.blocker||""}|${state.lose_player_id||""}|${state.event?.detail||""}`;
       if (alertKey === lastAlertKey) return;
       lastAlertKey = alertKey;
+      const actor = state.pending ? state.players.find(x => x.id === state.pending.actor) : null;
+      const blocker = state.pending?.blocker ? state.players.find(x => x.id === state.pending.blocker) : null;
       const needsMe =
         (state.phase === "TURN_ACTION" && state.current_player_id === myPid) ||
         (state.phase === "CHOOSE_LOSE_CARD" && state.lose_player_id === myPid) ||
         (state.phase === "AMBASSADOR_EXCHANGE" && state.current_player_id === myPid) ||
         (state.phase === "BLOCK_WINDOW" && state.pending?.target === myPid) ||
         (state.phase === "EVENT_ACK" && state.event && !state.event.acked) ||
-        (state.phase === "REACTION_WINDOW" && state.pending?.actor !== myPid && !state.passed.includes(myPid)) ||
-        (state.phase === "BLOCK_REACTION_WINDOW" && state.pending?.blocker !== myPid && !state.passed.includes(myPid));
+        (state.phase === "REACTION_WINDOW" && state.pending?.actor !== myPid && !isAlly(state, me, actor) && !state.passed.includes(myPid)) ||
+        (state.phase === "BLOCK_REACTION_WINDOW" && state.pending?.blocker !== myPid && !isAlly(state, me, blocker) && !state.passed.includes(myPid));
       if (needsMe) playChime();
+    }
+
+    function renderFloatingActions(state, me) {
+      const dock = document.getElementById("floating-actions");
+      const myTurn = Boolean(me && me.alive && state.phase === "TURN_ACTION" && state.current_player_id === myPid);
+      if (!myTurn) {
+        wasMyTurn = false;
+        dock.classList.remove("visible");
+        dock.innerHTML = "";
+        return;
+      }
+      if (!wasMyTurn) {
+        actionsCollapsed = false;
+        wasMyTurn = true;
+      }
+
+      dock.classList.add("visible");
+      dock.innerHTML = "";
+
+      if (actionsCollapsed) {
+        const openBtn = document.createElement("button");
+        openBtn.className = "float-collapse";
+        openBtn.style.borderColor = "var(--gold)";
+        openBtn.textContent = "⚔️ Abrir Ações";
+        openBtn.onclick = () => { actionsCollapsed = false; renderFloatingActions(lastState, me); };
+        dock.appendChild(openBtn);
+        return;
+      }
+
+      const targetObj = state.players.find(p => p.id === selectedTargetId);
+      const tPill = document.createElement("div");
+      tPill.className = "float-target";
+      tPill.textContent = targetObj ? `🎯 Alvo: ${targetObj.name}` : "🎯 Toque num alvo";
+      dock.appendChild(tPill);
+
+      const forceCoup = me.coins >= 10;
+      const actions = [
+        { type: "INCOME", label: "🪙 Renda", sub: "+1", ok: !forceCoup, cls: "act-geral" },
+        { type: "FOREIGN_AID", label: "🤲 Ajuda", sub: "+2", ok: !forceCoup, cls: "act-geral" },
+        { type: "TAX", label: "👑 Duque", sub: "+3", ok: !forceCoup, cls: "act-duque" },
+        { type: "STEAL", label: "🏴‍☠️ Capitão", sub: "2🪙", ok: !forceCoup && !!selectedTargetId, cls: "act-capitao" },
+        { type: "ASSASSINATE", label: "🗡️ Matar", sub: "-3🪙", ok: !forceCoup && me.coins >= 3 && !!selectedTargetId, cls: "act-assassino" },
+        { type: "EXCHANGE", label: "🃏 Trocar", sub: "2", ok: !forceCoup, cls: "act-embaixador" },
+        { type: "COUP", label: "⚔️ Golpe", sub: "-7🪙", ok: me.coins >= 7 && !!selectedTargetId, cls: "act-coup" },
+      ];
+
+      actions.forEach(a => {
+        const b = document.createElement("button");
+        b.className = `ellipse-btn ${a.cls}`;
+        b.disabled = !a.ok;
+        b.innerHTML = `<span>${a.label}</span><span class="e-sub">${a.sub}</span>`;
+        b.onclick = () => doAction(a.type);
+        dock.appendChild(b);
+      });
+
+      const hideBtn = document.createElement("button");
+      hideBtn.className = "float-collapse";
+      hideBtn.textContent = "✕ Recolher";
+      hideBtn.onclick = () => { actionsCollapsed = true; renderFloatingActions(lastState, me); };
+      dock.appendChild(hideBtn);
     }
 
     function render(state) {
@@ -664,29 +804,61 @@
       document.getElementById("pill-deck").textContent = `🃏 ${state.deck_count}`;
 
       const isLobby = state.phase === "LOBBY";
+      const isTeams = state.game_mode === "teams";
       document.getElementById("lobby-view").style.display = isLobby ? "flex" : "none";
       document.getElementById("game-view").style.display = isLobby ? "none" : "flex";
       document.getElementById("log-list").innerHTML = [...state.logs].reverse().map(l => `<div class="log-item">${l}</div>`).join("");
 
       if (isLobby) {
         lastHandSig = "";
-        const full = state.players.length >= (state.max_players || 5);
+        renderFloatingActions(state, null);
+        document.getElementById("mode-ffa").classList.toggle("active", !isTeams);
+        document.getElementById("mode-teams").classList.toggle("active", isTeams);
+        document.getElementById("teams-hint").style.display = isTeams ? "block" : "none";
+
+        const maxP = state.max_players || (isTeams ? 8 : 5);
+        const full = state.players.length >= maxP;
         const humansCount = state.players.filter(p => !p.is_bot).length;
         document.getElementById("join-controls").style.display = (me || full) ? "none" : "flex";
         document.getElementById("me-joined-bar").style.display = me ? "flex" : "none";
         document.getElementById("solo-card").style.display = humansCount <= 1 ? "flex" : "none";
         if (me) document.getElementById("my-lobby-name").textContent = me.name;
-        document.getElementById("lobby-count").textContent = state.players.length;
+
+        const blues = state.players.filter(p => p.team === "blue").length;
+        const reds = state.players.filter(p => p.team === "red").length;
+        document.getElementById("lobby-count-lbl").textContent = isTeams
+          ? `🔵 Azul (${blues}) vs 🔴 Vermelho (${reds}) · máx ${maxP}`
+          : `Jogadores na mesa (${state.players.length}/${maxP}):`;
+
+        document.getElementById("btn-solo").textContent = isTeams
+          ? "🤖 Jogar 2x2 Sozinho (com 3 Robôs)"
+          : "🤖 Jogar Sozinho vs Máquina (2 Robôs)";
+        document.getElementById("solo-desc").innerHTML = isTeams
+          ? `<b>🔵 Sua Dupla:</b> Você + Barão Valério (🎩)<br/><b>🔴 Adversários:</b> Lady Beatriz (🎭) + Conde Marcos (🎩)`
+          : `<b>🎩 Barão Valério:</b> estrategista cauteloso, raramente blefa e conta cartas.<br/><b>🎭 Lady Beatriz:</b> ousada e blefadora, pressiona a mesa e contesta bastante.`;
+
         document.getElementById("btn-add-bot").disabled = full;
-        document.getElementById("btn-start").disabled = state.players.length < 2;
+        const teamsValid = isTeams ? (blues === reds && [2, 3, 4].includes(blues)) : (state.players.length >= 2);
+        const startBtn = document.getElementById("btn-start");
+        startBtn.disabled = !teamsValid;
+        startBtn.textContent = isTeams
+          ? (teamsValid ? `Iniciar ${blues}x${reds}` : "Forme 2x2, 3x3 ou 4x4 para iniciar")
+          : "Iniciar Partida";
 
         const lp = document.getElementById("lobby-players");
         lp.innerHTML = "";
         state.players.forEach(p => {
           const chip = document.createElement("div");
-          chip.className = "lobby-chip";
+          chip.className = `lobby-chip ${isTeams ? (p.team === "blue" ? "team-blue" : "team-red") : ""}`;
           const icon = p.is_bot ? (p.profile === "bluffer" ? " 🎭" : " 🎩") : "";
-          chip.innerHTML = `<span>${p.name}${icon}</span>`;
+          const tDot = isTeams ? (p.team === "blue" ? "🔵 " : "🔴 ") : "";
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = `${tDot}${p.name}${icon}`;
+          if (isTeams) {
+            nameSpan.style.cursor = "pointer";
+            nameSpan.onclick = () => switchTeam(p.id);
+          }
+          chip.appendChild(nameSpan);
           const x = document.createElement("button");
           x.textContent = "×"; x.className = "icon-btn"; x.style.padding = "2px 6px";
           x.onclick = () => kick(p.id);
@@ -712,22 +884,24 @@
         `<div class="mini-log-line ${i === recent.length - 1 ? "latest" : ""}">${line}</div>`
       ).join("");
 
-      const aliveOthers = state.players.filter(p => p.alive && p.id !== myPid);
-      if (!aliveOthers.some(p => p.id === selectedTargetId)) selectedTargetId = aliveOthers[0]?.id || null;
+      const validEnemies = state.players.filter(p => p.alive && p.id !== myPid && !isAlly(state, me, p));
+      if (!validEnemies.some(p => p.id === selectedTargetId)) selectedTargetId = validEnemies[0]?.id || null;
 
       const inReact = (state.phase === "REACTION_WINDOW" || state.phase === "BLOCK_REACTION_WINDOW");
       const og = document.getElementById("opponents-grid");
       og.innerHTML = "";
       state.players.filter(p => p.id !== myPid).forEach(p => {
-        const isTargeted = p.id === selectedTargetId && p.alive;
+        const ally = isAlly(state, me, p);
+        const isTargeted = p.id === selectedTargetId && p.alive && !ally;
         const hasPassed = inReact && p.alive && state.passed.includes(p.id);
         const botIcon = p.is_bot ? (p.profile === "bluffer" ? "🎭 " : "🎩 ") : "";
+        const teamCls = isTeams ? (p.team === "blue" ? "team-blue-card" : "team-red-card") : "";
         const div = document.createElement("div");
-        div.className = `opp-card ${p.is_turn ? "turn" : ""} ${isTargeted ? "targeted" : ""} ${!p.alive ? "dead" : ""}`;
-        if (p.alive) div.onclick = () => { selectedTargetId = p.id; render(lastState); };
+        div.className = `opp-card ${teamCls} ${p.is_turn ? "turn" : ""} ${isTargeted ? "targeted" : ""} ${!p.alive ? "dead" : ""}`;
+        if (p.alive && !ally) div.onclick = () => { selectedTargetId = p.id; render(lastState); };
         div.innerHTML = `
           <div class="opp-top">
-            <span class="opp-name">${p.is_turn ? "👑 " : ""}${isTargeted ? "🎯 " : ""}${botIcon}${p.name} ${hasPassed ? "✅" : ""}</span>
+            <span class="opp-name">${p.is_turn ? "👑 " : ""}${isTargeted ? "🎯 " : ""}${ally ? "🤝 " : ""}${botIcon}${p.name} ${hasPassed ? "✅" : ""}</span>
             ${renderCoinsHtml(p.coins)}
           </div>`;
         const row = document.createElement("div");
@@ -740,10 +914,16 @@
       renderBanner(state, me);
 
       const handBox = document.getElementById("hand-box");
-      const actionsBox = document.getElementById("actions-box");
-      if (!me) { handBox.style.display = "none"; actionsBox.style.display = "none"; return; }
-      handBox.style.display = "block"; actionsBox.style.display = "block";
+      if (!me) {
+        handBox.style.display = "none";
+        renderFloatingActions(state, null);
+        return;
+      }
+      handBox.style.display = "block";
       document.getElementById("my-name-lbl").textContent = me.name + (me.is_turn ? " · Sua vez" : "");
+      document.getElementById("my-team-badge").innerHTML = isTeams
+        ? `<span class="team-badge ${me.team}">${me.team === "blue" ? "AZUL" : "VERMELHO"}</span>`
+        : "";
       document.getElementById("my-coins-wrap").innerHTML = renderCoinsHtml(me.coins);
 
       const mustLoseNow = state.phase === "CHOOSE_LOSE_CARD" && state.lose_player_id === myPid;
@@ -758,33 +938,7 @@
         });
       }
       applyPrivacyFlip();
-
-      const targetObj = state.players.find(p => p.id === selectedTargetId);
-      document.getElementById("target-pill").innerHTML = targetObj
-        ? `Alvo selecionado: <b>🎯 ${targetObj.name}</b> (toque em outro jogador para mudar)`
-        : "Nenhum alvo vivo";
-
-      const ag = document.getElementById("actions-grid");
-      ag.innerHTML = "";
-      const myTurn = me.alive && state.phase === "TURN_ACTION" && state.current_player_id === myPid;
-      const forceCoup = me.coins >= 10;
-      const actions = [
-        { type: "INCOME", title: "Renda", desc: "+1 moeda (seguro)", ok: myTurn && !forceCoup, cls: "act-geral" },
-        { type: "FOREIGN_AID", title: "Ajuda Externa", desc: "+2 moedas (Duque bloqueia)", ok: myTurn && !forceCoup, cls: "act-geral" },
-        { type: "TAX", title: "Taxas · Duque", desc: "+3 moedas", ok: myTurn && !forceCoup, cls: "act-duque" },
-        { type: "EXCHANGE", title: "Trocar · Embaixador", desc: "Troca 2 cartas", ok: myTurn && !forceCoup, cls: "act-embaixador" },
-        { type: "STEAL", title: "Extorquir · Capitão", desc: "Pega 2 moedas do alvo", ok: myTurn && !forceCoup && !!selectedTargetId, cls: "act-capitao" },
-        { type: "ASSASSINATE", title: "Assassinar (-3)", desc: "Alvo perde 1 carta", ok: myTurn && !forceCoup && me.coins >= 3 && !!selectedTargetId, cls: "act-assassino" },
-        { type: "COUP", title: "⚔️ Golpe de Estado (-7)", desc: "Elimina 1 influência (sem bloqueio)", ok: myTurn && me.coins >= 7 && !!selectedTargetId, cls: "danger full" },
-      ];
-      actions.forEach(a => {
-        const b = document.createElement("button");
-        b.className = `act-btn ${a.cls || ""}`;
-        b.disabled = !a.ok;
-        b.innerHTML = `${a.title}<small>${a.desc}</small>`;
-        b.onclick = () => doAction(a.type);
-        ag.appendChild(b);
-      });
+      renderFloatingActions(state, me);
     }
 
     function renderBanner(state, me) {
@@ -809,20 +963,24 @@
         const curName = getPlayerName(state, state.current_player_id);
         title.textContent = state.current_player_id === myPid ? "Sua Vez de Jogar" : `Vez de ${curName}`;
         sub.textContent = (state.current_player_id === myPid && me?.coins >= 10)
-          ? "Você tem 10+ moedas! Toque no alvo e dê um Golpe de Estado."
-          : (state.current_player_id === myPid ? "Escolha sua ação abaixo ou blefe." : "Aguardando jogada...");
+          ? "Você tem 10+ moedas! Toque no alvo e use Golpe na barra lateral."
+          : (state.current_player_id === myPid ? "Escolha sua ação nas elipses da lateral direita." : "Aguardando jogada...");
       } else if (state.phase === "REACTION_WINDOW") {
         const p = state.pending;
-        const actorName = getPlayerName(state, p.actor);
+        const actor = state.players.find(x => x.id === p.actor);
+        const actorName = actor?.name || "?";
         const targetName = p.target ? getPlayerName(state, p.target) : "";
         title.textContent = p.target
           ? `${actorName} → ${ACTION_LABELS[p.type]} em ${targetName}`
           : `${actorName} → ${ACTION_LABELS[p.type]}`;
 
-        const canReact = me && me.alive && myPid !== p.actor;
+        const allyOfActor = isAlly(state, me, actor);
+        const canReact = me && me.alive && myPid !== p.actor && !allyOfActor;
         const passed = state.passed.includes(myPid);
         if (myPid === p.actor) {
-          sub.textContent = "Aguardando os outros jogadores aceitarem, contestarem ou bloquearem...";
+          sub.textContent = state.game_mode === "teams" ? "Aguardando o time adversário responder..." : "Aguardando os outros jogadores responderem...";
+        } else if (allyOfActor) {
+          sub.textContent = "Jogada do seu aliado — aguardando o time adversário...";
         } else if (passed) {
           sub.textContent = "Você já aceitou esta jogada.";
         } else if (myPid === p.target) {
@@ -885,11 +1043,17 @@
         }
       } else if (state.phase === "BLOCK_REACTION_WINDOW") {
         const p = state.pending;
-        const blockerName = getPlayerName(state, p.blocker);
+        const blocker = state.players.find(x => x.id === p.blocker);
+        const blockerName = blocker?.name || "?";
         title.textContent = `${blockerName} bloqueou com ${CHAR_NAMES[p.block_char]}!`;
-        const canReact = me && me.alive && myPid !== p.blocker;
+        const allyOfBlocker = isAlly(state, me, blocker);
+        const canReact = me && me.alive && myPid !== p.blocker && !allyOfBlocker;
         const passed = state.passed.includes(myPid);
-        sub.textContent = canReact ? (passed ? "Você já aceitou o bloqueio." : "Aceitar o bloqueio ou contestar?") : "Aguardando reação da mesa...";
+        if (allyOfBlocker && myPid !== p.blocker) {
+          sub.textContent = "Bloqueio do seu aliado — aguardando resposta adversária...";
+        } else {
+          sub.textContent = canReact ? (passed ? "Você já aceitou o bloqueio." : "Aceitar o bloqueio ou contestar?") : "Aguardando reação da mesa...";
+        }
         if (canReact && !passed) {
           const bPass = document.createElement("button");
           bPass.className = "success"; bPass.textContent = "✅ Aceitar"; bPass.onclick = doPass;
@@ -924,9 +1088,15 @@
           return;
         }
       } else if (state.phase === "GAME_OVER") {
-        const wName = getPlayerName(state, state.winner_id);
-        title.textContent = `🏆 ${wName} venceu a partida!`;
-        sub.textContent = state.last_event_text || "Todos os outros jogadores foram eliminados.";
+        if (state.game_mode === "teams" && state.winner_team) {
+          const tName = state.winner_team === "blue" ? "🔵 Time Azul" : "🔴 Time Vermelho";
+          const winners = state.players.filter(p => p.team === state.winner_team).map(p => p.name).join(" & ");
+          title.textContent = `🏆 ${tName} venceu! (${winners})`;
+        } else {
+          const wName = getPlayerName(state, state.winner_id);
+          title.textContent = `🏆 ${wName} venceu a partida!`;
+        }
+        sub.textContent = state.last_event_text || "Todos os adversários foram eliminados.";
         const btn = document.createElement("button");
         btn.className = "primary full"; btn.textContent = "Jogar Novamente"; btn.onclick = resetLobby;
         row.appendChild(btn);
