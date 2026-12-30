@@ -24,6 +24,15 @@ CHAR_NAMES = {
     "embaixador": "Embaixador",
 }
 
+PRESSURE_LINES = [
+    "Tem certeza disso? Vai arriscar sua carta?",
+    "Olha bem nos meus olhos... vai pagar pra ver?",
+    "Última chance de voltar atrás!",
+    "Certeza absoluta? Depois não adianta chorar!",
+    "Vai perder influência à toa, hein...",
+    "Pensa bem antes de virar essa carta!",
+]
+
 ACTION_META = {
     "INCOME": {"label": "Renda", "claim": None, "blockers": [], "target": False},
     "FOREIGN_AID": {"label": "Ajuda Externa", "claim": None, "blockers": ["duque"], "target": False},
@@ -513,6 +522,7 @@ class CoupGame:
                 "target": target["id"] if target else None,
                 "blocker": None,
                 "block_char": None,
+                "no_challenge": [],
             }
             self.passed = {pid}
             self.phase = "REACTION_WINDOW"
@@ -577,6 +587,7 @@ class CoupGame:
 
             act["blocker"] = pid
             act["block_char"] = claimed_char
+            act["no_challenge"] = []
             self.passed = {pid}
             self.phase = "BLOCK_REACTION_WINDOW"
             self.log(f"🛡️ {p['name']} bloqueou com {CHAR_NAMES[claimed_char]}!")
@@ -591,6 +602,8 @@ class CoupGame:
 
             if self.phase == "REACTION_WINDOW":
                 act = self.pending
+                if pid in act.get("no_challenge", []):
+                    return False, "Você já desistiu desta contestação."
                 claimed = ACTION_META[act["type"]]["claim"]
                 if not claimed:
                     return False, "Esta ação não pode ser contestada."
@@ -603,13 +616,17 @@ class CoupGame:
                     "challenger_id": challenger["id"],
                     "accused_id": accused["id"],
                     "claimed": claimed,
+                    "pressured": False,
+                    "pressure_line": "",
                 }
                 self.phase = "CHALLENGE_REVEAL"
-                self.bot_next_act = time.time() + 2.2
+                self.bot_next_act = time.time() + 2.0
                 return True, None
 
             elif self.phase == "BLOCK_REACTION_WINDOW":
                 act = self.pending
+                if pid in act.get("no_challenge", []):
+                    return False, "Você já desistiu desta contestação."
                 claimed = act["block_char"]
                 if pid == act["blocker"]:
                     return False, "Você não pode contestar seu próprio bloqueio."
@@ -620,12 +637,84 @@ class CoupGame:
                     "challenger_id": challenger["id"],
                     "accused_id": accused["id"],
                     "claimed": claimed,
+                    "pressured": False,
+                    "pressure_line": "",
                 }
                 self.phase = "CHALLENGE_REVEAL"
-                self.bot_next_act = time.time() + 2.2
+                self.bot_next_act = time.time() + 2.0
                 return True, None
 
             return False, "Nada para contestar agora."
+
+    def pressure_challenge(self, pid):
+        with self.lock:
+            if self.phase != "CHALLENGE_REVEAL" or not self.challenge_ctx:
+                return False, "Nenhuma contestação ativa."
+            ctx = self.challenge_ctx
+            if ctx["accused_id"] != pid:
+                return False, "Apenas o acusado pode pressionar."
+            if ctx["pressured"]:
+                return False, "Você já pressionou nessa contestação."
+            accused = self.get_player(pid)
+            challenger = self.get_player(ctx["challenger_id"])
+            line = random.choice(PRESSURE_LINES)
+            ctx["pressured"] = True
+            ctx["pressure_line"] = line
+            self.phase = "CHALLENGE_PRESSURE"
+            self.log(f"🤨 {accused['name']} pressionou {challenger['name']}: «{line}»")
+            self.bot_next_act = time.time() + 2.2
+            return True, None
+
+    def reply_pressure(self, pid, confirm):
+        with self.lock:
+            if self.phase != "CHALLENGE_PRESSURE" or not self.challenge_ctx:
+                return False, "Nenhuma pressão ativa."
+            ctx = self.challenge_ctx
+            if ctx["challenger_id"] != pid:
+                return False, "Apenas quem contestou decide."
+            challenger = self.get_player(pid)
+            if confirm:
+                self.log(f"🔥 {challenger['name']} manteve a contestação!")
+                self.phase = "CHALLENGE_REVEAL"
+                self.bot_next_act = time.time() + 2.0
+                return True, None
+
+            # Desistiu da contestação!
+            self.log(f"🏃 {challenger['name']} voltou atrás e retirou a contestação!")
+            scope = ctx["scope"]
+            self.challenge_ctx = None
+            act = self.pending
+            act.setdefault("no_challenge", [])
+            if pid not in act["no_challenge"]:
+                act["no_challenge"].append(pid)
+
+            if scope == "ACTION":
+                meta = ACTION_META[act["type"]]
+                is_blockable_target = (pid == act["target"] and bool(meta["blockers"]))
+                if not is_blockable_target:
+                    self.passed.add(pid)
+                others = {x["id"] for x in self.alive_players() if x["id"] != act["actor"]}
+                if others.issubset(self.passed):
+                    self._resolve_action()
+                elif is_blockable_target and {x["id"] for x in self.alive_players() if x["id"] not in (act["actor"], act["target"])}.issubset(self.passed):
+                    self.phase = "BLOCK_WINDOW"
+                    self.bot_next_act = time.time() + 1.8
+                else:
+                    self.phase = "REACTION_WINDOW"
+                    self.bot_next_act = time.time() + 1.8
+            else:
+                self.passed.add(pid)
+                others = {x["id"] for x in self.alive_players() if x["id"] != act["blocker"]}
+                if others.issubset(self.passed):
+                    blocker = self.get_player(act["blocker"])
+                    bchar = CHAR_NAMES[act["block_char"]]
+                    msg = f"{blocker['name']} bloqueou a ação usando {bchar}."
+                    self.log(f"🛡️ {msg}")
+                    self._pause_event("🛡️ Bloqueio Aceito", msg, {"kind": "NEXT_TURN"})
+                else:
+                    self.phase = "BLOCK_REACTION_WINDOW"
+                    self.bot_next_act = time.time() + 1.8
+            return True, None
 
     def prove_challenge(self, pid):
         with self.lock:
@@ -762,15 +851,30 @@ class CoupGame:
                 if actor and actor["is_bot"]:
                     self._bot_take_turn(actor)
             elif self.phase == "CHALLENGE_REVEAL" and self.challenge_ctx:
-                accused = self.get_player(self.challenge_ctx["accused_id"])
+                ctx = self.challenge_ctx
+                accused = self.get_player(ctx["accused_id"])
                 if accused and accused["is_bot"]:
-                    claimed = self.challenge_ctx["claimed"]
+                    if not ctx["pressured"]:
+                        p_chance = 0.42 if accused.get("profile") == "bluffer" else 0.18
+                        if random.random() < p_chance:
+                            self.pressure_challenge(accused["id"])
+                            return
+                    claimed = ctx["claimed"]
                     has_it = any((not c["revealed"]) and c["char"] == claimed for c in accused["cards"])
                     if has_it:
                         self.prove_challenge(accused["id"])
                     else:
                         hidden = [i for i, c in enumerate(accused["cards"]) if not c["revealed"]]
                         self.confess_bluff(accused["id"], random.choice(hidden))
+            elif self.phase == "CHALLENGE_PRESSURE" and self.challenge_ctx:
+                ctx = self.challenge_ctx
+                chal = self.get_player(ctx["challenger_id"])
+                if chal and chal["is_bot"]:
+                    if self._count_known_cards(chal, ctx["claimed"]) >= 3:
+                        self.reply_pressure(chal["id"], True)
+                    else:
+                        retreat_prob = 0.22 if chal.get("profile") == "bluffer" else 0.35
+                        self.reply_pressure(chal["id"], random.random() >= retreat_prob)
             elif self.phase == "CHOOSE_LOSE_CARD" and self.lose_ctx:
                 p = self.get_player(self.lose_ctx["player_id"])
                 if p and p["is_bot"]:
@@ -827,6 +931,7 @@ class CoupGame:
 
     def _bot_react(self):
         act = self.pending
+        no_chal = set(act.get("no_challenge", []))
         for b in [p for p in self.alive_players() if p["is_bot"]]:
             bid = b["id"]
             is_bluffer = (b.get("profile") == "bluffer")
@@ -847,7 +952,7 @@ class CoupGame:
 
             elif self.phase == "REACTION_WINDOW" and bid != act["actor"] and bid not in self.passed:
                 claimed = ACTION_META[act["type"]]["claim"]
-                if claimed and self._count_known_cards(b, claimed) >= 3:
+                if bid not in no_chal and claimed and self._count_known_cards(b, claimed) >= 3:
                     self.challenge(bid)
                     return
 
@@ -872,7 +977,7 @@ class CoupGame:
                         return
 
                 chal_prob = 0.20 if is_bluffer else 0.08
-                if claimed and random.random() < chal_prob:
+                if bid not in no_chal and claimed and random.random() < chal_prob:
                     self.challenge(bid)
                     return
 
@@ -881,14 +986,14 @@ class CoupGame:
 
             elif self.phase == "BLOCK_REACTION_WINDOW" and bid != act["blocker"] and bid not in self.passed:
                 claimed = act["block_char"]
-                if claimed and self._count_known_cards(b, claimed) >= 3:
+                if bid not in no_chal and claimed and self._count_known_cards(b, claimed) >= 3:
                     self.challenge(bid)
                     return
                 chal_prob = 0.22 if is_bluffer else 0.09
-                if act["actor"] == bid and random.random() < (chal_prob + 0.12):
+                if bid not in no_chal and act["actor"] == bid and random.random() < (chal_prob + 0.12):
                     self.challenge(bid)
                     return
-                if random.random() < chal_prob:
+                if bid not in no_chal and random.random() < chal_prob:
                     self.challenge(bid)
                     return
                 self.pass_reaction(bid)
@@ -930,6 +1035,10 @@ class CoupGame:
                 acc = self.get_player(self.challenge_ctx["accused_id"])
                 if acc:
                     waiting_for = [acc["name"]]
+            elif self.phase == "CHALLENGE_PRESSURE" and self.challenge_ctx:
+                ch = self.get_player(self.challenge_ctx["challenger_id"])
+                if ch:
+                    waiting_for = [ch["name"]]
             elif self.phase == "EVENT_ACK" and self.event_ctx:
                 waiting_for = [h["name"] for h in self.alive_humans() if h["id"] not in self.event_ctx["ack_by"]]
 
@@ -945,7 +1054,7 @@ class CoupGame:
                 }
 
             chal_view = None
-            if self.phase == "CHALLENGE_REVEAL" and self.challenge_ctx:
+            if self.phase in ("CHALLENGE_REVEAL", "CHALLENGE_PRESSURE") and self.challenge_ctx:
                 acc = self.get_player(self.challenge_ctx["accused_id"])
                 has_it = None
                 if viewer_id == self.challenge_ctx["accused_id"] and acc:
@@ -955,6 +1064,8 @@ class CoupGame:
                     "challenger_id": self.challenge_ctx["challenger_id"],
                     "accused_id": self.challenge_ctx["accused_id"],
                     "claimed": self.challenge_ctx["claimed"],
+                    "pressured": self.challenge_ctx["pressured"],
+                    "pressure_line": self.challenge_ctx["pressure_line"],
                     "has_it": has_it,
                 }
 
@@ -1119,6 +1230,16 @@ class CoupHandler(http.server.BaseHTTPRequestHandler):
 
         if path == "/api/challenge":
             ok, err = GAME.challenge(data.get("pid"))
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
+            return
+
+        if path == "/api/pressure":
+            ok, err = GAME.pressure_challenge(data.get("pid"))
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
+            return
+
+        if path == "/api/pressure_reply":
+            ok, err = GAME.reply_pressure(data.get("pid"), bool(data.get("confirm", True)))
             self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
             return
 
