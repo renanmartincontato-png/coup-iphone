@@ -72,10 +72,12 @@ class CoupGame:
         self.lock = threading.RLock()
         self.players = []
         self.deck = []
-        self.phase = "LOBBY"
+        self.phase = "LOBBY"  # LOBBY, TURN_ACTION, REACTION_WINDOW, BLOCK_WINDOW, BLOCK_REACTION_WINDOW, CHOOSE_LOSE_CARD, AMBASSADOR_EXCHANGE, EVENT_ACK, GAME_OVER
         self.turn_idx = 0
         self.pending = None
         self.lose_ctx = None
+        self.event_ctx = None
+        self.last_event_text = ""
         self.exchange_pool = []
         self.passed = set()
         self.logs = []
@@ -96,6 +98,12 @@ class CoupGame:
 
     def alive_players(self):
         return [p for p in self.players if p["alive"]]
+
+    def alive_humans(self):
+        return [p for p in self.players if p["alive"] and not p["is_bot"]]
+
+    def has_bots(self):
+        return any(p["is_bot"] for p in self.players)
 
     def current_player(self):
         if not self.players:
@@ -127,14 +135,13 @@ class CoupGame:
             self.log(f"{clean_name} entrou na mesa.")
             return pid, None
 
-    def start_solo(self, human_name, existing_pid=None):
+    def start_solo(self, human_name):
         with self.lock:
             if self.phase != "LOBBY":
                 return None, "Partida já está em andamento. Reinicie a mesa no Log."
             humans = [p for p in self.players if not p["is_bot"]]
             if len(humans) > 1:
                 return None, "Há outros jogadores humanos no Lobby."
-            # Limpa bots antigos para garantir os 2 perfis corretos
             self.players = [p for p in self.players if not p["is_bot"]]
             if humans:
                 pid = humans[0]["id"]
@@ -169,6 +176,8 @@ class CoupGame:
             self.deck = []
             self.pending = None
             self.lose_ctx = None
+            self.event_ctx = None
+            self.last_event_text = ""
             self.exchange_pool = []
             self.passed = set()
             self.winner_id = None
@@ -200,6 +209,8 @@ class CoupGame:
             self.phase = "TURN_ACTION"
             self.pending = None
             self.lose_ctx = None
+            self.event_ctx = None
+            self.last_event_text = ""
             self.exchange_pool = []
             self.passed = set()
             self.winner_id = None
@@ -214,15 +225,52 @@ class CoupGame:
         if len(alive) == 1:
             self.winner_id = alive[0]["id"]
             self.phase = "GAME_OVER"
+            self.event_ctx = None
             self.log(f"🏆 {alive[0]['name']} venceu o Coup!")
             return True
         return False
+
+    def _pause_event(self, title, detail, next_step):
+        self.last_event_text = f"{title}: {detail}"
+        if not self.alive_humans():
+            self._run_next_step(next_step)
+            return
+        self.event_ctx = {
+            "title": title,
+            "detail": detail,
+            "ack_by": set(),
+            "next_step": next_step,
+        }
+        self.phase = "EVENT_ACK"
+
+    def _run_next_step(self, step):
+        kind = step["kind"]
+        if kind == "NEXT_TURN":
+            self._advance_turn()
+        elif kind == "AFTER_LOSE":
+            self._after_lose(step["after_ctx"])
+
+    def ack_event(self, pid):
+        with self.lock:
+            if self.phase != "EVENT_ACK" or not self.event_ctx:
+                return False, "Nada para confirmar."
+            p = self.get_player(pid)
+            if not p or not p["alive"] or p["is_bot"]:
+                return False, "Apenas jogadores humanos vivos confirmam."
+            self.event_ctx["ack_by"].add(pid)
+            needed = {h["id"] for h in self.alive_humans()}
+            if needed.issubset(self.event_ctx["ack_by"]):
+                step = self.event_ctx["next_step"]
+                self.event_ctx = None
+                self._run_next_step(step)
+            return True, None
 
     def _advance_turn(self):
         if self._check_winner():
             return
         self.pending = None
         self.lose_ctx = None
+        self.event_ctx = None
         self.exchange_pool = []
         self.passed = set()
         for _ in range(len(self.players)):
@@ -233,30 +281,49 @@ class CoupGame:
         self.log(f"Vez de {self.current_player()['name']}.")
         self.bot_next_act = time.time() + 1.0
 
-    def _trigger_lose_influence(self, target_id, after_ctx):
+    def _trigger_lose_influence(self, target_id, after_ctx, reason="", summary_title="", summary_prefix=""):
         target = self.get_player(target_id)
         if not target or not target["alive"]:
             self._after_lose(after_ctx)
             return
         hidden_indices = [i for i, c in enumerate(target["cards"]) if not c["revealed"]]
+        ctx_meta = {
+            "player_id": target_id,
+            "after": after_ctx,
+            "reason": reason,
+            "summary_title": summary_title,
+            "summary_prefix": summary_prefix,
+        }
         if len(hidden_indices) == 1:
-            self._apply_lose_card(target, hidden_indices[0], after_ctx)
+            self._apply_lose_card(target, hidden_indices[0], ctx_meta)
         else:
-            self.lose_ctx = {"player_id": target_id, "after": after_ctx}
+            self.lose_ctx = ctx_meta
             self.phase = "CHOOSE_LOSE_CARD"
             self.bot_next_act = time.time() + 0.8
 
-    def _apply_lose_card(self, target, card_idx, after_ctx):
+    def _apply_lose_card(self, target, card_idx, ctx_meta):
         card = target["cards"][card_idx]
         card["revealed"] = True
-        self.log(f"💀 {target['name']} perdeu {CHAR_NAMES[card['char']]}.")
+        lost_name = CHAR_NAMES[card["char"]]
+        self.log(f"💀 {target['name']} perdeu {lost_name}.")
+        eliminated = False
         if not any(not c["revealed"] for c in target["cards"]):
             target["alive"] = False
             target["coins"] = 0
+            eliminated = True
             self.log(f"☠️ {target['name']} foi eliminado!")
+
+        after_ctx = ctx_meta["after"]
+        prefix = ctx_meta.get("summary_prefix") or ""
+        title = ctx_meta.get("summary_title") or "💀 Influência Perdida"
+        elim_txt = f" ({target['name']} foi eliminado!)" if eliminated else ""
+        detail = f"{prefix} {target['name']} perdeu {lost_name}.{elim_txt}".strip()
+        self.last_event_text = f"{title}: {detail}"
+
         if self._check_winner():
             return
-        self._after_lose(after_ctx)
+
+        self._pause_event(title, detail, {"kind": "AFTER_LOSE", "after_ctx": after_ctx})
 
     def _after_lose(self, after_ctx):
         kind = after_ctx["kind"]
@@ -286,23 +353,34 @@ class CoupGame:
 
         if atype == "FOREIGN_AID":
             actor["coins"] += 2
-            self.log(f"🪙 {actor['name']} recebeu 2 moedas (Ajuda Externa).")
-            self._advance_turn()
+            msg = f"{actor['name']} recebeu +2 moedas com Ajuda Externa."
+            self.log(f"🪙 {msg}")
+            self._pause_event("🪙 Ajuda Externa Aceita", msg, {"kind": "NEXT_TURN"})
         elif atype == "TAX":
             actor["coins"] += 3
-            self.log(f"🪙 {actor['name']} recebeu 3 moedas (Duque).")
-            self._advance_turn()
+            msg = f"{actor['name']} recebeu +3 moedas (Duque)."
+            self.log(f"🪙 {msg}")
+            self._pause_event("👑 Taxas (Duque)", msg, {"kind": "NEXT_TURN"})
         elif atype == "STEAL":
             if target and target["alive"]:
                 stolen = min(2, target["coins"])
                 target["coins"] -= stolen
                 actor["coins"] += stolen
-                self.log(f"🪙 {actor['name']} extorquiu {stolen} moeda(s) de {target['name']}.")
-            self._advance_turn()
+                msg = f"{actor['name']} extorquiu {stolen} moeda(s) de {target['name']}."
+                self.log(f"🪙 {msg}")
+                self._pause_event("🏴‍☠️ Extorquir (Capitão)", msg, {"kind": "NEXT_TURN"})
+            else:
+                self._advance_turn()
         elif atype == "ASSASSINATE":
             if target and target["alive"]:
-                self.log(f"🗡️ Assassinato contra {target['name']} concluído!")
-                self._trigger_lose_influence(target["id"], {"kind": "NEXT_TURN"})
+                self.log(f"🗡️ Assassinato de {actor['name']} contra {target['name']} concluído!")
+                self._trigger_lose_influence(
+                    target["id"],
+                    {"kind": "NEXT_TURN"},
+                    reason=f"🗡️ {actor['name']} assassinou você! Escolha uma carta para perder.",
+                    summary_title="🗡️ Assassinato Concluído",
+                    summary_prefix=f"{actor['name']} assassinou {target['name']}!",
+                )
             else:
                 self._advance_turn()
         elif atype == "EXCHANGE":
@@ -344,8 +422,12 @@ class CoupGame:
 
             if atype == "INCOME":
                 actor["coins"] += 1
-                self.log(f"🪙 {actor['name']} pegou Renda (+1).")
-                self._advance_turn()
+                msg = f"{actor['name']} pegou Renda (+1 moeda)."
+                self.log(f"🪙 {msg}")
+                if self.has_bots() or actor["is_bot"]:
+                    self._pause_event("🪙 Renda", msg, {"kind": "NEXT_TURN"})
+                else:
+                    self._advance_turn()
                 return True, None
 
             if atype == "COUP":
@@ -353,7 +435,13 @@ class CoupGame:
                     return False, "Precisa de 7 moedas para o Golpe."
                 actor["coins"] -= 7
                 self.log(f"⚔️ {actor['name']} deu Golpe de Estado em {target['name']}!")
-                self._trigger_lose_influence(target["id"], {"kind": "NEXT_TURN"})
+                self._trigger_lose_influence(
+                    target["id"],
+                    {"kind": "NEXT_TURN"},
+                    reason=f"⚔️ {actor['name']} deu Golpe de Estado em você! Escolha uma carta para perder.",
+                    summary_title="⚔️ Golpe de Estado",
+                    summary_prefix=f"{actor['name']} pagou 7 moedas e deu Golpe em {target['name']}!",
+                )
                 return True, None
 
             if atype == "ASSASSINATE":
@@ -402,8 +490,11 @@ class CoupGame:
                 self.passed.add(pid)
                 others = {x["id"] for x in self.alive_players() if x["id"] != self.pending["blocker"]}
                 if others.issubset(self.passed):
-                    self.log(f"🛡️ Bloqueio de {self.get_player(self.pending['blocker'])['name']} aceito.")
-                    self._advance_turn()
+                    blocker = self.get_player(self.pending["blocker"])
+                    bchar = CHAR_NAMES[self.pending["block_char"]]
+                    msg = f"{blocker['name']} bloqueou a ação usando {bchar}."
+                    self.log(f"🛡️ {msg}")
+                    self._pause_event("🛡️ Bloqueio Aceito", msg, {"kind": "NEXT_TURN"})
                 else:
                     self.bot_next_act = time.time() + 0.65
                 return True, None
@@ -453,13 +544,27 @@ class CoupGame:
                 has_it = any((not c["revealed"]) and c["char"] == claimed for c in accused["cards"])
                 if has_it:
                     self._swap_proven_card(accused, claimed)
-                    self._trigger_lose_influence(challenger["id"], {"kind": "AFTER_FAILED_ACTION_CHALLENGE"})
+                    self._trigger_lose_influence(
+                        challenger["id"],
+                        {"kind": "AFTER_FAILED_ACTION_CHALLENGE"},
+                        reason=f"❌ Contestação falhou! {accused['name']} TINHA {CHAR_NAMES[claimed]}. Escolha uma carta sua para perder.",
+                        summary_title="⚡ Contestação Falhou!",
+                        summary_prefix=f"{challenger['name']} contestou {accused['name']}, mas {accused['name']} provou {CHAR_NAMES[claimed]} e trocou de carta!",
+                    )
                 else:
                     self.log(f"❌ {accused['name']} estava blefando!")
+                    refund_txt = ""
                     if act["type"] == "ASSASSINATE":
                         accused["coins"] += 3
+                        refund_txt = " (3 moedas devolvidas)"
                         self.log(f"🪙 3 moedas devolvidas para {accused['name']}.")
-                    self._trigger_lose_influence(accused["id"], {"kind": "NEXT_TURN"})
+                    self._trigger_lose_influence(
+                        accused["id"],
+                        {"kind": "NEXT_TURN"},
+                        reason=f"⚡ {challenger['name']} pegou o seu blefe de {CHAR_NAMES[claimed]}! Escolha uma carta para perder.",
+                        summary_title="⚡ Blefe Descoberto!",
+                        summary_prefix=f"{challenger['name']} contestou {accused['name']} ({CHAR_NAMES[claimed]}) e pegou o blefe{refund_txt}!",
+                    )
                 return True, None
 
             elif self.phase == "BLOCK_REACTION_WINDOW":
@@ -473,10 +578,22 @@ class CoupGame:
                 has_it = any((not c["revealed"]) and c["char"] == claimed for c in accused["cards"])
                 if has_it:
                     self._swap_proven_card(accused, claimed)
-                    self._trigger_lose_influence(challenger["id"], {"kind": "AFTER_FAILED_BLOCK_CHALLENGE"})
+                    self._trigger_lose_influence(
+                        challenger["id"],
+                        {"kind": "AFTER_FAILED_BLOCK_CHALLENGE"},
+                        reason=f"❌ Contestação falhou! {accused['name']} TINHA {CHAR_NAMES[claimed]}. Escolha uma carta sua para perder.",
+                        summary_title="🛡️ Bloqueio Confirmado!",
+                        summary_prefix=f"{challenger['name']} contestou o bloqueio, mas {accused['name']} provou {CHAR_NAMES[claimed]}!",
+                    )
                 else:
                     self.log(f"❌ {accused['name']} blefou no bloqueio!")
-                    self._trigger_lose_influence(accused["id"], {"kind": "AFTER_CAUGHT_BLOCK_BLUFF"})
+                    self._trigger_lose_influence(
+                        accused["id"],
+                        {"kind": "AFTER_CAUGHT_BLOCK_BLUFF"},
+                        reason=f"⚡ {challenger['name']} pegou seu blefe de {CHAR_NAMES[claimed]} no bloqueio! Escolha uma carta para perder.",
+                        summary_title="⚡ Blefe no Bloqueio!",
+                        summary_prefix=f"{challenger['name']} pegou o blefe de {accused['name']} ({CHAR_NAMES[claimed]})!",
+                    )
                 return True, None
 
             return False, "Nada para contestar agora."
@@ -490,7 +607,7 @@ class CoupGame:
             p = self.get_player(pid)
             if card_idx < 0 or card_idx >= len(p["cards"]) or p["cards"][card_idx]["revealed"]:
                 return False, "Carta inválida."
-            self._apply_lose_card(p, card_idx, self.lose_ctx["after"])
+            self._apply_lose_card(p, card_idx, self.lose_ctx)
             return True, None
 
     def finish_exchange(self, pid, keep_indices):
@@ -512,8 +629,9 @@ class CoupGame:
                 actor["cards"][slot_idx]["char"] = new_char
             self.deck.extend(returned)
             random.shuffle(self.deck)
-            self.log(f"🃏 {actor['name']} concluiu a troca.")
-            self._advance_turn()
+            msg = f"{actor['name']} concluiu a troca de cartas (Embaixador)."
+            self.log(f"🃏 {msg}")
+            self._pause_event("🃏 Troca Concluída", msg, {"kind": "NEXT_TURN"})
             return True, None
 
     def _count_known_cards(self, viewer_bot, char_name):
@@ -535,12 +653,11 @@ class CoupGame:
                 p = self.get_player(self.lose_ctx["player_id"])
                 if p and p["is_bot"]:
                     hidden = [i for i, c in enumerate(p["cards"]) if not c["revealed"]]
-                    self._apply_lose_card(p, random.choice(hidden), self.lose_ctx["after"])
+                    self._apply_lose_card(p, random.choice(hidden), self.lose_ctx)
             elif self.phase == "AMBASSADOR_EXCHANGE":
                 actor = self.current_player()
                 if actor and actor["is_bot"]:
                     hidden_slots = [i for i, c in enumerate(actor["cards"]) if not c["revealed"]]
-                    # Estrategista prioriza Duque/Assassino/Condessa; Blefadora prioriza Capitão/Embaixador/Assassino
                     prio = ["duque", "condessa", "assassino", "capitao", "embaixador"] if actor.get("profile") == "strategist" else ["assassino", "capitao", "duque", "embaixador", "condessa"]
                     ranked = sorted(range(len(self.exchange_pool)), key=lambda idx: prio.index(self.exchange_pool[idx]))
                     self.finish_exchange(actor["id"], ranked[:len(hidden_slots)])
@@ -549,7 +666,6 @@ class CoupGame:
 
     def _bot_take_turn(self, bot):
         targets = [p for p in self.alive_players() if p["id"] != bot["id"]]
-        # Mira em quem tem mais cartas/moedas
         targets_sorted = sorted(targets, key=lambda t: (sum(1 for c in t["cards"] if not c["revealed"]), t["coins"]), reverse=True)
         target = targets_sorted[0]
         my_chars = {c["char"] for c in bot["cards"] if not c["revealed"]}
@@ -570,7 +686,6 @@ class CoupGame:
         elif "embaixador" in my_chars and random.random() < 0.4:
             atype = "EXCHANGE"
         elif is_bluffer and random.random() < 0.42:
-            # Lady Beatriz adora blefar
             opts = ["TAX", "EXCHANGE"]
             if bot["coins"] >= 3:
                 opts.append("ASSASSINATE")
@@ -599,7 +714,6 @@ class CoupGame:
                 if possible:
                     self.block_action(bid, possible[0])
                 elif act["type"] == "ASSASSINATE" and (hidden_count == 1 or (is_bluffer and random.random() < 0.38)):
-                    # Com 1 carta só, melhor blefar Condessa do que morrer sem tentar
                     self.block_action(bid, "condessa")
                 elif act["type"] == "STEAL" and is_bluffer and random.random() < 0.25:
                     self.block_action(bid, random.choice(["capitao", "embaixador"]))
@@ -609,12 +723,10 @@ class CoupGame:
 
             elif self.phase == "REACTION_WINDOW" and bid != act["actor"] and bid not in self.passed:
                 claimed = ACTION_META[act["type"]]["claim"]
-                # 1. Contagem exata de cartas: se ja existem 3 conhecidas, desafio 100%!
                 if claimed and self._count_known_cards(b, claimed) >= 3:
                     self.challenge(bid)
                     return
 
-                # 2. Se for alvo, considera bloquear
                 if bid == act["target"]:
                     possible = [c for c in ACTION_META[act["type"]]["blockers"] if c in my_chars]
                     if possible:
@@ -627,7 +739,6 @@ class CoupGame:
                         self.block_action(bid, random.choice(["capitao", "embaixador"]))
                         return
 
-                # 3. Bloqueio de Ajuda Externa
                 if act["type"] == "FOREIGN_AID":
                     if "duque" in my_chars and random.random() < 0.85:
                         self.block_action(bid, "duque")
@@ -636,7 +747,6 @@ class CoupGame:
                         self.block_action(bid, "duque")
                         return
 
-                # 4. Contestação por perfil
                 chal_prob = 0.20 if is_bluffer else 0.08
                 if claimed and random.random() < chal_prob:
                     self.challenge(bid)
@@ -691,6 +801,16 @@ class CoupGame:
                     waiting_for = [t["name"]]
             elif self.phase == "BLOCK_REACTION_WINDOW" and self.pending:
                 waiting_for = [p["name"] for p in self.alive_players() if p["id"] != self.pending["blocker"] and p["id"] not in self.passed]
+            elif self.phase == "EVENT_ACK" and self.event_ctx:
+                waiting_for = [h["name"] for h in self.alive_humans() if h["id"] not in self.event_ctx["ack_by"]]
+
+            event_view = None
+            if self.phase == "EVENT_ACK" and self.event_ctx:
+                event_view = {
+                    "title": self.event_ctx["title"],
+                    "detail": self.event_ctx["detail"],
+                    "acked": viewer_id in self.event_ctx["ack_by"],
+                }
 
             actor = self.current_player()
             return {
@@ -701,6 +821,9 @@ class CoupGame:
                 "current_player_id": actor["id"] if actor else None,
                 "pending": self.pending,
                 "lose_player_id": self.lose_ctx["player_id"] if self.lose_ctx else None,
+                "lose_reason": self.lose_ctx.get("reason", "") if self.lose_ctx else "",
+                "event": event_view,
+                "last_event_text": self.last_event_text,
                 "exchange_pool": self.exchange_pool if (self.phase == "AMBASSADOR_EXCHANGE" and actor and actor["id"] == viewer_id) else [],
                 "passed": list(self.passed),
                 "waiting_for": waiting_for,
@@ -811,7 +934,7 @@ class CoupHandler(http.server.BaseHTTPRequestHandler):
             return
 
         if path == "/api/solo":
-            pid, err = GAME.start_solo(data.get("name"), data.get("pid"))
+            pid, err = GAME.start_solo(data.get("name"))
             self._send_json({"ok": not err, "pid": pid, "error": err}, 200 if not err else 400)
             return
 
@@ -837,6 +960,11 @@ class CoupHandler(http.server.BaseHTTPRequestHandler):
 
         if path == "/api/pass":
             ok, err = GAME.pass_reaction(data.get("pid"))
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
+            return
+
+        if path == "/api/ack":
+            ok, err = GAME.ack_event(data.get("pid"))
             self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
             return
 
