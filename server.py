@@ -83,6 +83,7 @@ class CoupGame:
     def __init__(self):
         self.lock = threading.RLock()
         self.players = []
+        self.host_id = None
         self.deck = []
         self.phase = "LOBBY"
         self.turn_idx = 0
@@ -123,7 +124,13 @@ class CoupGame:
             return None
         return self.players[self.turn_idx % len(self.players)]
 
-    def add_player(self, name, is_bot=False, profile=None, avatar=None):
+    def _ensure_host(self):
+        if self.host_id and self.get_player(self.host_id):
+            return
+        first_human = next((p for p in self.players if not p["is_bot"]), None)
+        self.host_id = first_human["id"] if first_human else None
+
+    def add_player(self, name, is_bot=False, profile=None, avatar=None, requester_pid=None):
         with self.lock:
             if self.phase != "LOBBY":
                 return None, "Partida já está em andamento."
@@ -132,6 +139,9 @@ class CoupGame:
 
             used_avatars = {p.get("avatar") for p in self.players}
             if is_bot:
+                self._ensure_host()
+                if self.host_id and requester_pid and requester_pid != self.host_id:
+                    return None, "Apenas o anfitrião pode adicionar robôs."
                 if not profile:
                     used_names = {p["name"] for p in self.players}
                     pick = next((b for b in BOT_PROFILES if b["name"] not in used_names), BOT_PROFILES[0])
@@ -166,7 +176,11 @@ class CoupGame:
                 "cards": [],
                 "alive": True,
             })
-            self.log(f"{avatar} {clean_name} entrou na mesa.")
+            if not is_bot and (self.host_id is None or not self.get_player(self.host_id)):
+                self.host_id = pid
+                self.log(f"👑 {avatar} {clean_name} entrou como Anfitrião.")
+            else:
+                self.log(f"{avatar} {clean_name} entrou na mesa.")
             return pid, None
 
     def start_solo(self, human_name, avatar=None):
@@ -179,6 +193,7 @@ class CoupGame:
             self.players = [p for p in self.players if not p["is_bot"]]
             if humans:
                 pid = humans[0]["id"]
+                self.host_id = pid
                 if human_name and human_name.strip():
                     humans[0]["name"] = human_name.strip()[:18]
                 if avatar and avatar in PLAYER_AVATARS:
@@ -189,26 +204,38 @@ class CoupGame:
                 if err:
                     return None, err
 
-            self.add_player("Barão Valério", is_bot=True, profile="strategist", avatar="🤖")
-            self.add_player("Lady Beatriz", is_bot=True, profile="bluffer", avatar="👾")
-            ok, err = self.start_game()
+            self.add_player("Barão Valério", is_bot=True, profile="strategist", avatar="🤖", requester_pid=pid)
+            self.add_player("Lady Beatriz", is_bot=True, profile="bluffer", avatar="👾", requester_pid=pid)
+            ok, err = self.start_game(requester_pid=pid)
             if not ok:
                 return None, err
             return pid, None
 
-    def remove_player(self, pid):
+    def remove_player(self, pid, requester_pid=None):
         with self.lock:
             if self.phase != "LOBBY":
                 return False, "Só é possível remover no lobby."
+            self._ensure_host()
+            if requester_pid and requester_pid != pid and self.host_id and requester_pid != self.host_id:
+                return False, "Apenas o anfitrião pode remover outros jogadores."
             p = self.get_player(pid)
             if p:
                 self.players = [x for x in self.players if x["id"] != pid]
                 self.log(f"{p['name']} saiu da mesa.")
+                if pid == self.host_id:
+                    self.host_id = None
+                    self._ensure_host()
+                    if self.host_id:
+                        nh = self.get_player(self.host_id)
+                        self.log(f"👑 {nh['name']} agora é o Anfitrião.")
                 return True, None
             return False, "Jogador não encontrado."
 
-    def reset_to_lobby(self):
+    def reset_to_lobby(self, requester_pid=None):
         with self.lock:
+            self._ensure_host()
+            if self.host_id and requester_pid and requester_pid != self.host_id:
+                return False, "Apenas o anfitrião pode reiniciar a mesa."
             self.phase = "LOBBY"
             self.deck = []
             self.pending = None
@@ -224,9 +251,15 @@ class CoupGame:
                 p["cards"] = []
                 p["alive"] = True
             self.log("Partida reiniciada para o Lobby.")
+            return True, None
 
-    def start_game(self):
+    def start_game(self, requester_pid=None):
         with self.lock:
+            self._ensure_host()
+            if self.host_id and requester_pid != self.host_id:
+                host = self.get_player(self.host_id)
+                hname = host["name"] if host else "o anfitrião"
+                return False, f"Apenas o anfitrião ({hname}) pode iniciar a partida."
             n = len(self.players)
             if n < 2:
                 return False, "Precisa de pelo menos 2 jogadores."
@@ -679,7 +712,6 @@ class CoupGame:
                 self.bot_next_act = time.time() + 2.0
                 return True, None
 
-            # Desistiu da contestação!
             self.log(f"🏃 {challenger['name']} voltou atrás e retirou a contestação!")
             scope = ctx["scope"]
             self.challenge_ctx = None
@@ -1001,6 +1033,7 @@ class CoupGame:
 
     def serialize(self, viewer_id):
         with self.lock:
+            self._ensure_host()
             players_view = []
             for idx, p in enumerate(self.players):
                 is_me = p["id"] == viewer_id
@@ -1073,6 +1106,7 @@ class CoupGame:
             actor = self.current_player()
             return {
                 "phase": self.phase,
+                "host_id": self.host_id,
                 "max_players": MAX_PLAYERS,
                 "players": players_view,
                 "available_avatars": [a for a in PLAYER_AVATARS if a not in used_av],
@@ -1163,6 +1197,7 @@ class CoupHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "public, max-age=86400")
             self.end_headers()
             self.wfile.write(data)
             return
@@ -1184,6 +1219,7 @@ class CoupHandler(http.server.BaseHTTPRequestHandler):
                 data.get("name"),
                 is_bot=bool(data.get("is_bot", False)),
                 avatar=data.get("avatar"),
+                requester_pid=data.get("requester_pid"),
             )
             self._send_json({"ok": not err, "pid": pid, "error": err}, 200 if not err else 400)
             return
@@ -1194,18 +1230,18 @@ class CoupHandler(http.server.BaseHTTPRequestHandler):
             return
 
         if path == "/api/kick":
-            ok, err = GAME.remove_player(data.get("pid"))
+            ok, err = GAME.remove_player(data.get("pid"), requester_pid=data.get("requester_pid"))
             self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
             return
 
         if path == "/api/start":
-            ok, err = GAME.start_game()
+            ok, err = GAME.start_game(requester_pid=data.get("pid"))
             self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
             return
 
         if path == "/api/reset":
-            GAME.reset_to_lobby()
-            self._send_json({"ok": True})
+            ok, err = GAME.reset_to_lobby(requester_pid=data.get("pid"))
+            self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
             return
 
         if path == "/api/action":
