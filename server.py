@@ -10,6 +10,7 @@ import uuid
 PORT = int(os.environ.get("PORT", 8080))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
+MAX_PLAYERS = 5
 
 CHARACTERS = ["duque", "capitao", "assassino", "condessa", "embaixador"]
 CHAR_NAMES = {
@@ -31,6 +32,34 @@ ACTION_META = {
 }
 
 
+def normalize_key(name):
+    s = os.path.splitext(name)[0].lower().strip()
+    return (
+        s.replace("ã", "a")
+        .replace("á", "a")
+        .replace("é", "e")
+        .replace("í", "i")
+        .replace("ó", "o")
+        .replace("ú", "u")
+    )
+
+
+def find_card_assets():
+    wanted = {"verso", "duque", "capitao", "assassino", "condessa", "embaixador"}
+    found = {}
+    exts = (".png", ".jpg", ".jpeg", ".webp")
+    for folder in (ASSETS_DIR, BASE_DIR):
+        if not os.path.isdir(folder):
+            continue
+        for fname in sorted(os.listdir(folder)):
+            if not fname.lower().endswith(exts):
+                continue
+            key = normalize_key(fname)
+            if key in wanted and key not in found:
+                found[key] = "/assets/" + urllib.parse.quote(fname)
+    return found
+
+
 class CoupGame:
     def __init__(self):
         self.lock = threading.RLock()
@@ -42,8 +71,6 @@ class CoupGame:
         self.lose_ctx = None
         self.exchange_pool = []
         self.passed = set()
-        self.deadline = None
-        self.reaction_seconds = 12
         self.logs = []
         self.winner_id = None
         self.bot_next_act = 0
@@ -72,8 +99,8 @@ class CoupGame:
         with self.lock:
             if self.phase != "LOBBY":
                 return None, "Partida já está em andamento."
-            if len(self.players) >= 10:
-                return None, "Máximo de 10 jogadores."
+            if len(self.players) >= MAX_PLAYERS:
+                return None, f"Limite máximo de {MAX_PLAYERS} jogadores."
             clean_name = (name or "Jogador").strip()[:16]
             pid = str(uuid.uuid4())[:8]
             self.players.append({
@@ -106,7 +133,6 @@ class CoupGame:
             self.lose_ctx = None
             self.exchange_pool = []
             self.passed = set()
-            self.deadline = None
             self.winner_id = None
             for p in self.players:
                 p["coins"] = 2
@@ -114,16 +140,14 @@ class CoupGame:
                 p["alive"] = True
             self.log("Partida reiniciada para o Lobby.")
 
-    def start_game(self, reaction_seconds=12):
+    def start_game(self):
         with self.lock:
             if len(self.players) < 2:
                 return False, "Precisa de pelo menos 2 jogadores."
-            self.reaction_seconds = max(0, min(60, int(reaction_seconds)))
             n = len(self.players)
-            copies = 3 if n <= 6 else (4 if n <= 8 else 5)
             self.deck = []
             for c in CHARACTERS:
-                self.deck.extend([c] * copies)
+                self.deck.extend([c] * 3)
             random.shuffle(self.deck)
 
             for p in self.players:
@@ -140,23 +164,18 @@ class CoupGame:
             self.lose_ctx = None
             self.exchange_pool = []
             self.passed = set()
-            self.deadline = None
             self.winner_id = None
             self.logs = []
-            self.log(f"Jogo iniciado ({n} jogadores, {len(self.deck) + n * 2} cartas na Corte).")
+            self.log(f"Jogo iniciado ({n} jogadores, 15 cartas na Corte).")
             self.log(f"Vez de {self.current_player()['name']}.")
             self.bot_next_act = time.time() + 1.2
             return True, None
-
-    def _set_timer(self):
-        self.deadline = (time.time() + self.reaction_seconds) if self.reaction_seconds > 0 else None
 
     def _check_winner(self):
         alive = self.alive_players()
         if len(alive) == 1:
             self.winner_id = alive[0]["id"]
             self.phase = "GAME_OVER"
-            self.deadline = None
             self.log(f"🏆 {alive[0]['name']} venceu o Coup!")
             return True
         return False
@@ -168,7 +187,6 @@ class CoupGame:
         self.lose_ctx = None
         self.exchange_pool = []
         self.passed = set()
-        self.deadline = None
         for _ in range(len(self.players)):
             self.turn_idx = (self.turn_idx + 1) % len(self.players)
             if self.players[self.turn_idx]["alive"]:
@@ -188,7 +206,6 @@ class CoupGame:
         else:
             self.lose_ctx = {"player_id": target_id, "after": after_ctx}
             self.phase = "CHOOSE_LOSE_CARD"
-            self.deadline = None
             self.bot_next_act = time.time() + 0.9
 
     def _apply_lose_card(self, target, card_idx, after_ctx):
@@ -214,7 +231,6 @@ class CoupGame:
             if meta["blockers"] and target and target["alive"]:
                 self.phase = "BLOCK_WINDOW"
                 self.passed = set()
-                self._set_timer()
                 self.bot_next_act = time.time() + 1.0
             else:
                 self._resolve_action()
@@ -256,7 +272,6 @@ class CoupGame:
             hidden = [c["char"] for c in actor["cards"] if not c["revealed"]]
             self.exchange_pool = hidden + drawn
             self.phase = "AMBASSADOR_EXCHANGE"
-            self.deadline = None
             self.log(f"🃏 {actor['name']} comprou {len(drawn)} carta(s) (Embaixador).")
             self.bot_next_act = time.time() + 1.0
 
@@ -317,7 +332,6 @@ class CoupGame:
             }
             self.passed = {pid}
             self.phase = "REACTION_WINDOW"
-            self._set_timer()
 
             target_txt = f" em {target['name']}" if target else ""
             self.log(f"📢 {actor['name']} declarou {meta['label']}{target_txt}.")
@@ -374,7 +388,6 @@ class CoupGame:
             act["block_char"] = claimed_char
             self.passed = {pid}
             self.phase = "BLOCK_REACTION_WINDOW"
-            self._set_timer()
             self.log(f"🛡️ {p['name']} bloqueou com {CHAR_NAMES[claimed_char]}!")
             self.bot_next_act = time.time() + 1.0
             return True, None
@@ -464,20 +477,6 @@ class CoupGame:
     def tick(self):
         with self.lock:
             now = time.time()
-            if self.deadline and now >= self.deadline:
-                if self.phase == "REACTION_WINDOW":
-                    self.log("⏱️ Tempo esgotado — ação aceita.")
-                    self._resolve_action()
-                    return
-                elif self.phase == "BLOCK_WINDOW":
-                    self.log("⏱️ Tempo esgotado — sem bloqueio.")
-                    self._resolve_action()
-                    return
-                elif self.phase == "BLOCK_REACTION_WINDOW":
-                    self.log("⏱️ Tempo esgotado — bloqueio aceito.")
-                    self._advance_turn()
-                    return
-
             if now < self.bot_next_act:
                 return
 
@@ -575,10 +574,20 @@ class CoupGame:
                     "is_turn": (self.phase != "LOBBY" and idx == (self.turn_idx % len(self.players))),
                 })
 
-            rem_time = max(0.0, self.deadline - time.time()) if self.deadline else None
+            waiting_for = []
+            if self.phase == "REACTION_WINDOW" and self.pending:
+                waiting_for = [p["name"] for p in self.alive_players() if p["id"] != self.pending["actor"] and p["id"] not in self.passed]
+            elif self.phase == "BLOCK_WINDOW" and self.pending:
+                t = self.get_player(self.pending["target"])
+                if t:
+                    waiting_for = [t["name"]]
+            elif self.phase == "BLOCK_REACTION_WINDOW" and self.pending:
+                waiting_for = [p["name"] for p in self.alive_players() if p["id"] != self.pending["blocker"] and p["id"] not in self.passed]
+
             actor = self.current_player()
             return {
                 "phase": self.phase,
+                "max_players": MAX_PLAYERS,
                 "players": players_view,
                 "deck_count": len(self.deck),
                 "current_player_id": actor["id"] if actor else None,
@@ -586,11 +595,9 @@ class CoupGame:
                 "lose_player_id": self.lose_ctx["player_id"] if self.lose_ctx else None,
                 "exchange_pool": self.exchange_pool if (self.phase == "AMBASSADOR_EXCHANGE" and actor and actor["id"] == viewer_id) else [],
                 "passed": list(self.passed),
-                "remaining_time": rem_time,
-                "reaction_seconds": self.reaction_seconds,
+                "waiting_for": waiting_for,
                 "logs": self.logs,
                 "winner_id": self.winner_id,
-                "lan_urls": [],
             }
 
 
@@ -639,8 +646,12 @@ class CoupHandler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(data)
             return
 
+        if path == "/api/assets":
+            self._send_json(find_card_assets())
+            return
+
         if path.startswith("/assets/"):
-            fname = os.path.basename(path[len("/assets/"):])
+            fname = urllib.parse.unquote(os.path.basename(path[len("/assets/"):]))
             fpath = os.path.join(ASSETS_DIR, fname)
             if not os.path.isfile(fpath):
                 alt = os.path.join(BASE_DIR, fname)
@@ -650,7 +661,7 @@ class CoupHandler(http.server.BaseHTTPRequestHandler):
                     for folder in (ASSETS_DIR, BASE_DIR):
                         if os.path.isdir(folder):
                             for f in os.listdir(folder):
-                                if f.lower().endswith((".jpg", ".jpeg", ".png")):
+                                if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
                                     fpath = os.path.join(folder, f)
                                     break
                         if os.path.isfile(fpath):
@@ -697,7 +708,7 @@ class CoupHandler(http.server.BaseHTTPRequestHandler):
             return
 
         if path == "/api/start":
-            ok, err = GAME.start_game(data.get("reaction_seconds", 12))
+            ok, err = GAME.start_game()
             self._send_json({"ok": ok, "error": err}, 200 if ok else 400)
             return
 
