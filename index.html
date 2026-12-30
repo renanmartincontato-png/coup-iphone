@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Coup" />
+  <title>Coup</title>
+  <style>
+    :root {
+      --bg: #121016;
+      --panel: #1d1a24;
+      --panel-2: #282332;
+      --border: #3d364d;
+      --gold: #dfb65c;
+      --gold-dim: #967736;
+      --red: #d14949;
+      --green: #3fa668;
+      --blue: #4683c7;
+      --text: #f3efe6;
+      --muted: #a69eb5;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100dvh;
+      background: radial-gradient(circle at top, #251f31 0%, var(--bg) 75%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      overscroll-behavior-y: contain;
+    }
+    header {
+      position: sticky; top: 0; z-index: 30;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+      background: rgba(16, 14, 20, 0.94);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { font-size: 18px; font-weight: 800; letter-spacing: 2px; color: var(--gold); }
+    .hdr-btns { display: flex; gap: 6px; align-items: center; }
+    .pill { background: var(--panel-2); border: 1px solid var(--border); padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    button { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    button:active:not(:disabled) { transform: scale(0.97); opacity: 0.9; }
+    button:disabled { opacity: 0.35; }
+    button.primary { background: var(--gold); color: #17141d; border-color: var(--gold); }
+    button.danger { background: var(--red); border-color: var(--red); color: #fff; }
+    button.success { background: var(--green); border-color: var(--green); color: #fff; }
+    button.info { background: var(--blue); border-color: var(--blue); color: #fff; }
+    button.icon-btn { padding: 6px 9px; font-size: 12px; border-radius: 8px; }
+    .app-wrap { max-width: 540px; margin: 0 auto; padding: 10px 12px calc(22px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+    .box { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+    input[type="text"], input[type="number"] { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 12px; border-radius: 10px; font-size: 16px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .col { display: flex; flex-direction: column; gap: 10px; }
+    .lobby-players { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .lobby-chip { display: flex; align-items: center; gap: 6px; background: var(--panel-2); border: 1px solid var(--border); padding: 6px 10px; border-radius: 999px; font-size: 13px; }
+    .share-box { background: var(--bg); border: 1px dashed var(--gold-dim); border-radius: 12px; padding: 10px; text-align: center; font-size: 12px; color: var(--muted); }
+    .share-box img { display: block; margin: 8px auto 0; border-radius: 8px; background: #fff; padding: 6px; }
+    .opponents-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .opp-card { background: var(--panel); border: 2px solid var(--border); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .opp-card.turn { border-color: var(--gold); box-shadow: 0 0 12px rgba(223, 182, 92, 0.25); }
+    .opp-card.targeted { border-color: var(--red); background: #2c1e24; }
+    .opp-card.dead { opacity: 0.42; filter: grayscale(0.8); }
+    .opp-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; }
+    .opp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 105px; }
+    .opp-coins { color: var(--gold); font-size: 12px; }
+    .opp-cards { display: flex; gap: 6px; justify-content: center; }
+    .art-card { position: relative; width: 46px; height: 67px; border-radius: 6px; overflow: hidden; border: 1.5px solid #4c445e; background: #141218; flex-shrink: 0; }
+    .art-card.hand { width: 108px; height: 156px; border-radius: 10px; border-width: 2px; }
+    .art-card.pool { width: 72px; height: 104px; border-radius: 8px; border-width: 2px; }
+    .art-card.revealed { border-color: var(--red); }
+    .art-card.selectable { border-color: var(--gold); box-shadow: 0 0 14px rgba(223, 182, 92, 0.5); }
+    .art-card.selected { border-color: var(--green); box-shadow: 0 0 14px rgba(63, 166, 104, 0.65); transform: translateY(-4px); }
+    .art-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .art-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; padding: 3px; font-weight: 800; font-size: 10px; color: var(--gold); }
+    .art-card.hand .art-fallback { font-size: 13px; }
+    .dead-tag { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(185, 32, 32, 0.92); color: #fff; font-size: 9px; font-weight: 800; text-align: center; padding: 2px 0; }
+    .banner { background: linear-gradient(135deg, #2b2338, #1f1a28); border: 1.5px solid var(--gold-dim); border-radius: 14px; padding: 12px; }
+    .banner-title { font-size: 15px; font-weight: 800; color: var(--gold); margin-bottom: 4px; }
+    .banner-sub { font-size: 13px; color: #ddd6e8; line-height: 1.35; }
+    .react-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .react-btns button.full { grid-column: span 2; }
+    .timer-bar { height: 5px; background: #121016; border-radius: 4px; overflow: hidden; margin-top: 10px; }
+    .timer-fill { height: 100%; background: var(--gold); transition: width 0.2s linear; }
+    .hand-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .hand-cards { display: flex; justify-content: center; gap: 16px; }
+    .target-pill { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 8px; }
+    .target-pill b { color: var(--red); }
+    .actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .act-btn { text-align: left; padding: 10px; font-size: 13px; line-height: 1.2; }
+    .act-btn small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; margin-top: 2px; }
+    .act-btn.full { grid-column: span 2; text-align: center; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; align-items: flex-end; justify-content: center; z-index: 60; }
+    .modal-bg.open { display: flex; }
+    .sheet { background: var(--panel); border-top: 1px solid var(--gold-dim); border-radius: 18px 18px 0 0; width: 100%; max-width: 540px; max-height: 82dvh; overflow-y: auto; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); }
+    .sheet h3 { margin: 0 0 12px; color: var(--gold); }
+    .rule-item { font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--border); line-height: 1.4; }
+    .log-item { font-size: 12px; padding: 7px 9px; background: var(--bg); border-radius: 8px; margin-bottom: 6px; border-left: 3px solid var(--border); }
+    .warn-assets { background: rgba(223, 182, 92, 0.14); border: 1px solid var(--gold-dim); padding: 8px 10px; border-radius: 10px; font-size: 12px; display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">COUP</div>
+    <div class="hdr-btns">
+      <span class="pill" id="pill-deck">🃏 0</span>
+      <button class="icon-btn" id="btn-sound" onclick="toggleSound()">🔔</button>
+      <button class="icon-btn" onclick="openSheet('log-modal')">📋 Log</button>
+      <button class="icon-btn" onclick="openSheet('rules-modal')">📜 Regras</button>
+    </div>
+  </header>
+
+  <div class="app-wrap">
+    <div class="warn-assets" id="assets-warning">
+      Falta colocar sua foto como <b>assets/mesa.jpg</b> para mostrar as ilustrações reais.
+    </div>
+
+    <section class="box col" id="lobby-view">
+      <div style="font-size:17px; font-weight:800; color:var(--gold);">Mesa de Coup (3–10 jogadores)</div>
+      <div id="join-controls" class="col">
+        <input type="text" id="player-name" placeholder="Seu nome (ex: João)" maxlength="16" />
+        <button class="primary" onclick="joinGame()">Entrar na Partida</button>
+      </div>
+      <div id="me-joined-bar" style="display:none;" class="row">
+        <span style="flex:1; font-size:13px;">Conectado como <b id="my-lobby-name" style="color:var(--gold)"></b></span>
+        <button class="icon-btn" onclick="leaveLobby()">Sair</button>
+      </div>
+      <div>
+        <div style="font-size:12px; color:var(--muted);">Jogadores na sala (<span id="lobby-count">0</span>):</div>
+        <div class="lobby-players" id="lobby-players"></div>
+      </div>
+      <div class="row">
+        <label style="font-size:13px; flex:1;">
+          Timer reação (seg):
+          <input type="number" id="react-sec" value="12" min="0" max="60" style="width:72px; padding:7px; margin-left:6px;" />
+        </label>
+        <button class="icon-btn" onclick="addBot()">+ Bot</button>
+      </div>
+      <button class="success" id="btn-start" onclick="startGame()" style="padding:13px; font-size:15px;">Iniciar Partida</button>
+      <div class="share-box" id="share-box">
+        <div>Convide os outros iPhones:</div>
+        <div id="share-url-txt" style="color:var(--text); font-weight:700; margin:4px 0; word-break:break-all;"></div>
+        <div class="row" style="justify-content:center; margin-top:6px;">
+          <button class="icon-btn primary" onclick="shareLink()">Compartilhar / AirDrop</button>
+          <button class="icon-btn" onclick="copyLink()">Copiar Link</button>
+        </div>
+        <img id="qr-img" width="150" height="150" alt="QR Code" style="display:none;" />
+      </div>
+    </section>
+
+    <section id="game-view" class="col" style="display:none;">
+      <div class="opponents-grid" id="opponents-grid"></div>
+      <div class="banner" id="banner"></div>
+      <div class="box" id="hand-box">
+        <div class="hand-header">
+          <div>
+            <span style="font-weight:800; font-size:14px;" id="my-name-lbl">Você</span>
+            <span style="color:var(--gold); font-weight:800; margin-left:8px;" id="my-coins-lbl">🪙 2</span>
+          </div>
+          <button class="icon-btn" id="btn-privacy" onclick="togglePrivacy()">👁️ Esconder</button>
+        </div>
+        <div class="hand-cards" id="my-cards"></div>
+      </div>
+      <div class="box" id="actions-box">
+        <div class="target-pill" id="target-pill">Toque em um oponente acima para mirar</div>
+        <div class="actions-grid" id="actions-grid"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-bg" id="rules-modal" onclick="if(event.target===this) closeSheet('rules-modal')">
+    <div class="sheet">
+      <h3>Os Personagens & Turno</h3>
+      <div class="rule-item"><b>Renda:</b> +1 moeda. <i>Não pode ser bloqueado ou contestado.</i></div>
+      <div class="rule-item"><b>Ajuda Externa:</b> +2 moedas. <i>Bloqueado pelo Duque.</i></div>
+      <div class="rule-item"><b>Golpe de Estado:</b> Pague 7 moedas → alvo perde 1 carta. <i>Obrigatório com 10+ moedas.</i></div>
+      <div class="rule-item"><b>Duque (Taxas):</b> +3 moedas. <i>Também bloqueia Ajuda Externa.</i></div>
+      <div class="rule-item"><b>Capitão (Extorquir):</b> Pega 2 moedas do alvo. <i>Bloqueado por Capitão ou Embaixador.</i></div>
+      <div class="rule-item"><b>Assassino (Assassinar):</b> Pague 3 moedas → alvo perde 1 carta. <i>Bloqueado pela Condessa.</i></div>
+      <div class="rule-item"><b>Condessa:</b> Bloqueia o Assassino.</div>
+      <div class="rule-item"><b>Embaixador (Trocar):</b> Compra 2 cartas e devolve 2. <i>Também bloqueia o Capitão.</i></div>
+      <button class="primary" style="width:100%; margin-top:12px;" onclick="closeSheet('rules-modal')">Fechar</button>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="log-modal" onclick="if(event.target===this) closeSheet('log-modal')">
+    <div class="sheet">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <h3 style="margin:0;">Histórico da Corte</h3>
+        <button class="icon-btn danger" onclick="resetLobby()">Reiniciar Mesa</button>
+      </div>
+      <div id="log-list"></div>
+      <button class="primary" style="width:100%; margin-top:10px;" onclick="closeSheet('log-modal')">Fechar</button>
+    </div>
+  </div>
+
+  <script>
+    const CHAR_NAMES = { duque: "Duque", capitao: "Capitão", assassino: "Assassino", condessa: "Condessa", embaixador: "Embaixador" };
+    const ACTION_LABELS = {
+      FOREIGN_AID: "Ajuda Externa (+2🪙)",
+      TAX: "Taxas · Duque (+3🪙)",
+      STEAL: "Extorquir · Capitão",
+      ASSASSINATE: "Assassinar · Assassino",
+      EXCHANGE: "Trocar · Embaixador",
+    };
+
+    let myPid = localStorage.getItem("coup_iphone_pid") || "";
+    let lastState = null;
+    let selectedTargetId = null;
+    let exchangeSelection = [];
+    let hideMyCards = false;
+    let soundOn = true;
+    let audioCtx = null;
+    let lastAlertKey = "";
+
+    const cardImages = { verso: null, duque: null, capitao: null, assassino: null, condessa: null, embaixador: null };
+    const MESA_CROPS = {
+      verso:      [0.039, 0.314, 0.155, 0.343],
+      embaixador: [0.193, 0.311, 0.153, 0.334],
+      condessa:   [0.351, 0.310, 0.151, 0.336],
+      assassino:  [0.504, 0.307, 0.150, 0.334],
+      duque:      [0.653, 0.305, 0.153, 0.336],
+      capitao:    [0.808, 0.302, 0.153, 0.338],
+    };
+
+    document.addEventListener("touchstart", initAudio, { once: true });
+    document.addEventListener("click", initAudio, { once: true });
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playChime() {
+      if (!soundOn || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        [523.25, 659.25].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.08, now + i * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.18);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.11);
+          osc.stop(now + i * 0.11 + 0.2);
+        });
+      } catch (_) {}
+    }
+
+    function toggleSound() {
+      soundOn = !soundOn;
+      document.getElementById("btn-sound").textContent = soundOn ? "🔔" : "🔕";
+    }
+
+    function togglePrivacy() {
+      hideMyCards = !hideMyCards;
+      document.getElementById("btn-privacy").textContent = hideMyCards ? "👁️ Mostrar" : "👁️ Esconder";
+      render(lastState);
+    }
+
+    function openSheet(id) { document.getElementById(id).classList.add("open"); }
+    function closeSheet(id) { document.getElementById(id).classList.remove("open"); }
+
+    function loadAssets() {
+      const keys = Object.keys(cardImages);
+      let missing = 0;
+      keys.forEach((k) => {
+        const img = new Image();
+        img.onload = () => { cardImages[k] = `/assets/${k}.jpg`; };
+        img.onerror = () => { missing++; if (missing === keys.length) loadFromMesa(); };
+        img.src = `/assets/${k}.jpg`;
+      });
+    }
+
+    function loadFromMesa() {
+      const mesa = new Image();
+      mesa.onload = () => {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        Object.entries(MESA_CROPS).forEach(([k, [rx, ry, rw, rh]]) => {
+          const sx = Math.round(mesa.width * rx);
+          const sy = Math.round(mesa.height * ry);
+          const sw = Math.round(mesa.width * rw);
+          const sh = Math.round(mesa.height * rh);
+          canvas.width = sw;
+          canvas.height = sh;
+          ctx.drawImage(mesa, sx, sy, sw, sh, 0, 0, sw, sh);
+          cardImages[k] = canvas.toDataURL("image/jpeg", 0.92);
+        });
+      };
+      mesa.onerror = () => { document.getElementById("assets-warning").style.display = "block"; };
+      mesa.src = "/assets/mesa.jpg";
+    }
+
+    async function api(url, body = null) {
+      const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+      const res = await fetch(url, opts);
+      const data = await res.json();
+      if (!res.ok) { alert(data.error || "Erro"); throw new Error(data.error); }
+      return data;
+    }
+
+    async function joinGame() {
+      const name = document.getElementById("player-name").value.trim() || "Jogador";
+      const res = await api("/api/join", { name });
+      myPid = res.pid;
+      localStorage.setItem("coup_iphone_pid", myPid);
+      poll();
+    }
+
+    async function leaveLobby() {
+      if (myPid) await api("/api/kick", { pid: myPid }).catch(() => {});
+      myPid = "";
+      localStorage.removeItem("coup_iphone_pid");
+      poll();
+    }
+
+    async function addBot() {
+      const n = (lastState?.players?.length || 0) + 1;
+      await api("/api/join", { name: `Bot ${n}`, is_bot: true });
+      poll();
+    }
+
+    async function kick(pid) {
+      await api("/api/kick", { pid });
+      if (pid === myPid) { myPid = ""; localStorage.removeItem("coup_iphone_pid"); }
+      poll();
+    }
+
+    async function startGame() {
+      const sec = parseInt(document.getElementById("react-sec").value || "12", 10);
+      await api("/api/start", { reaction_seconds: sec });
+      poll();
+    }
+
+    async function resetLobby() {
+      if (confirm("Voltar todos para o Lobby?")) {
+        await api("/api/reset", {});
+        closeSheet("log-modal");
+        poll();
+      }
+    }
+
+    async function doAction(type) { await api("/api/action", { pid: myPid, type, target_id: selectedTargetId }); poll(); }
+    async function doPass() { await api("/api/pass", { pid: myPid }); poll(); }
+    async function doChallenge() { await api("/api/challenge", { pid: myPid }); poll(); }
+    async function doBlock(char) { await api("/api/block", { pid: myPid, char }); poll(); }
+    async function doLoseCard(idx) { await api("/api/lose_card", { pid: myPid, card_idx: idx }); poll(); }
+
+    function toggleExchangePick(idx, maxKeep) {
+      const pos = exchangeSelection.indexOf(idx);
+      if (pos >= 0) exchangeSelection.splice(pos, 1);
+      else if (exchangeSelection.length < maxKeep) exchangeSelection.push(idx);
+      render(lastState);
+    }
+
+    async function confirmExchange() {
+      await api("/api/exchange", { pid: myPid, keep_indices: exchangeSelection });
+      exchangeSelection = [];
+      poll();
+    }
+
+    function getShareUrl(state) {
+      if (location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return location.origin;
+      return (state?.lan_urls && state.lan_urls[0]) || location.origin;
+    }
+
+    async function shareLink() {
+      const url = getShareUrl(lastState);
+      if (navigator.share) {
+        try { await navigator.share({ title: "Coup", text: "Entre na mesa de Coup!", url }); return; } catch (_) {}
+      }
+      copyLink();
+    }
+
+    async function copyLink() {
+      const url = getShareUrl(lastState);
+      try { await navigator.clipboard.writeText(url); alert("Link copiado:\n" + url); }
+      catch (_) { prompt("Copie o link:", url); }
+    }
+
+    function renderArtCard(charName, revealed, sizeCls = "", extra = "", onClick = null) {
+      const key = charName ? charName : "verso";
+      const src = cardImages[key];
+      const div = document.createElement("div");
+      div.className = `art-card ${sizeCls} ${revealed ? "revealed" : ""} ${extra}`;
+      if (onClick) div.onclick = onClick;
+      if (src) {
+        const img = document.createElement("img");
+        img.src = src; img.alt = key;
+        div.appendChild(img);
+      } else {
+        const fb = document.createElement("div");
+        fb.className = "art-fallback";
+        fb.textContent = charName ? CHAR_NAMES[charName] : "COUP";
+        div.appendChild(fb);
+      }
+      if (revealed) {
+        const tag = document.createElement("div");
+        tag.className = "dead-tag";
+        tag.textContent = "PERDIDA";
+        div.appendChild(tag);
+      }
+      return div;
+    }
+
+    function getPlayerName(state, pid) {
+      return state.players.find(p => p.id === pid)?.name || "?";
+    }
+
+    function checkTurnAlert(state, me) {
+      if (!me || !me.alive || state.phase === "LOBBY") return;
+      const alertKey = `${state.phase}|${state.current_player_id}|${state.pending?.actor||""}|${state.pending?.blocker||""}|${state.lose_player_id||""}`;
+      if (alertKey === lastAlertKey) return;
+      lastAlertKey = alertKey;
+      const needsMe =
+        (state.phase === "TURN_ACTION" && state.current_player_id === myPid) ||
+        (state.phase === "CHOOSE_LOSE_CARD" && state.lose_player_id === myPid) ||
+        (state.phase === "AMBASSADOR_EXCHANGE" && state.current_player_id === myPid) ||
+        (state.phase === "BLOCK_WINDOW" && state.pending?.target === myPid) ||
+        (state.phase === "REACTION_WINDOW" && state.pending?.actor !== myPid && !state.passed.includes(myPid)) ||
+        (state.phase === "BLOCK_REACTION_WINDOW" && state.pending?.blocker !== myPid && !state.passed.includes(myPid));
+      if (needsMe) playChime();
+    }
+
+    function render(state) {
+      if (!state) return;
+      lastState = state;
+      const me = state.players.find(p => p.id === myPid);
+      if (myPid && !me && state.phase === "LOBBY") { myPid = ""; localStorage.removeItem("coup_iphone_pid"); }
+
+      checkTurnAlert(state, me);
+      document.getElementById("pill-deck").textContent = `🃏 ${state.deck_count}`;
+
+      const isLobby = state.phase === "LOBBY";
+      document.getElementById("lobby-view").style.display = isLobby ? "flex" : "none";
+      document.getElementById("game-view").style.display = isLobby ? "none" : "flex";
+      document.getElementById("log-list").innerHTML = [...state.logs].reverse().map(l => `<div class="log-item">${l}</div>`).join("");
+
+      if (isLobby) {
+        document.getElementById("join-controls").style.display = me ? "none" : "flex";
+        document.getElementById("me-joined-bar").style.display = me ? "flex" : "none";
+        if (me) document.getElementById("my-lobby-name").textContent = me.name;
+        document.getElementById("lobby-count").textContent = state.players.length;
+        document.getElementById("btn-start").disabled = state.players.length < 2;
+
+        const lp = document.getElementById("lobby-players");
+        lp.innerHTML = "";
+        state.players.forEach(p => {
+          const chip = document.createElement("div");
+          chip.className = "lobby-chip";
+          chip.innerHTML = `<span>${p.name}${p.is_bot ? " 🤖" : ""}</span>`;
+          const x = document.createElement("button");
+          x.textContent = "×"; x.className = "icon-btn"; x.style.padding = "2px 6px";
+          x.onclick = () => kick(p.id);
+          chip.appendChild(x);
+          lp.appendChild(chip);
+        });
+
+        const sUrl = getShareUrl(state);
+        document.getElementById("share-url-txt").textContent = sUrl;
+        const qr = document.getElementById("qr-img");
+        const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(sUrl)}`;
+        if (qr.dataset.src !== qrSrc) {
+          qr.dataset.src = qrSrc;
+          qr.onload = () => { qr.style.display = "block"; };
+          qr.onerror = () => { qr.style.display = "none"; };
+          qr.src = qrSrc;
+        }
+        return;
+      }
+
+      const aliveOthers = state.players.filter(p => p.alive && p.id !== myPid);
+      if (!aliveOthers.some(p => p.id === selectedTargetId)) selectedTargetId = aliveOthers[0]?.id || null;
+
+      const og = document.getElementById("opponents-grid");
+      og.innerHTML = "";
+      state.players.filter(p => p.id !== myPid).forEach(p => {
+        const isTargeted = p.id === selectedTargetId && p.alive;
+        const div = document.createElement("div");
+        div.className = `opp-card ${p.is_turn ? "turn" : ""} ${isTargeted ? "targeted" : ""} ${!p.alive ? "dead" : ""}`;
+        if (p.alive) div.onclick = () => { selectedTargetId = p.id; render(lastState); };
+        div.innerHTML = `
+          <div class="opp-top">
+            <span class="opp-name">${p.is_turn ? "👑 " : ""}${isTargeted ? "🎯 " : ""}${p.name}</span>
+            <span class="opp-coins">🪙 ${p.coins}</span>
+          </div>`;
+        const row = document.createElement("div");
+        row.className = "opp-cards";
+        p.cards.forEach(c => row.appendChild(renderArtCard(c.revealed || state.phase === "GAME_OVER" ? c.char : null, c.revealed)));
+        div.appendChild(row);
+        og.appendChild(div);
+      });
+
+      renderBanner(state, me);
+
+      const handBox = document.getElementById("hand-box");
+      const actionsBox = document.getElementById("actions-box");
+      if (!me) { handBox.style.display = "none"; actionsBox.style.display = "none"; return; }
+      handBox.style.display = "block"; actionsBox.style.display = "block";
+      document.getElementById("my-name-lbl").textContent = me.name + (me.is_turn ? " (Sua vez)" : "");
+      document.getElementById("my-coins-lbl").textContent = `🪙 ${me.coins}`;
+
+      const mustLoseNow = state.phase === "CHOOSE_LOSE_CARD" && state.lose_player_id === myPid;
+      const myCardsDiv = document.getElementById("my-cards");
+      myCardsDiv.innerHTML = "";
+      me.cards.forEach((c, idx) => {
+        const canLose = mustLoseNow && !c.revealed;
+        const showChar = (hideMyCards && !c.revealed && !mustLoseNow) ? null : c.char;
+        myCardsDiv.appendChild(renderArtCard(showChar, c.revealed, "hand", canLose ? "selectable" : "", canLose ? () => doLoseCard(idx) : null));
+      });
+
+      const targetObj = state.players.find(p => p.id === selectedTargetId);
+      document.getElementById("target-pill").innerHTML = targetObj
+        ? `Alvo selecionado: <b>🎯 ${targetObj.name}</b> (toque em outro jogador para mudar)`
+        : "Nenhum alvo vivo";
+
+      const ag = document.getElementById("actions-grid");
+      ag.innerHTML = "";
+      const myTurn = me.alive && state.phase === "TURN_ACTION" && state.current_player_id === myPid;
+      const forceCoup = me.coins >= 10;
+      const actions = [
+        { type: "INCOME", title: "Renda", desc: "+1 moeda (seguro)", ok: myTurn && !forceCoup },
+        { type: "FOREIGN_AID", title: "Ajuda Externa", desc: "+2 moedas (Duque bloqueia)", ok: myTurn && !forceCoup },
+        { type: "TAX", title: "Taxas · Duque", desc: "+3 moedas", ok: myTurn && !forceCoup },
+        { type: "EXCHANGE", title: "Trocar · Embaixador", desc: "Troca 2 cartas", ok: myTurn && !forceCoup },
+        { type: "STEAL", title: "Extorquir · Capitão", desc: "Pega 2🪙 do alvo", ok: myTurn && !forceCoup && !!selectedTargetId },
+        { type: "ASSASSINATE", title: "Assassinar (-3🪙)", desc: "Alvo perde 1 carta", ok: myTurn && !forceCoup && me.coins >= 3 && !!selectedTargetId },
+        { type: "COUP", title: "⚔️ Golpe de Estado (-7🪙)", desc: "Elimina 1 carta do alvo (sem bloqueio)", ok: myTurn && me.coins >= 7 && !!selectedTargetId, cls: "danger full" },
+      ];
+      actions.forEach(a => {
+        const b = document.createElement("button");
+        b.className = `act-btn ${a.cls || ""}`;
+        b.disabled = !a.ok;
+        b.innerHTML = `${a.title}<small>${a.desc}</small>`;
+        b.onclick = () => doAction(a.type);
+        ag.appendChild(b);
+      });
+    }
+
+    function renderBanner(state, me) {
+      const b = document.getElementById("banner");
+      b.innerHTML = "";
+      const title = document.createElement("div"); title.className = "banner-title";
+      const sub = document.createElement("div"); sub.className = "banner-sub";
+      const row = document.createElement("div"); row.className = "react-btns";
+
+      if (state.phase === "TURN_ACTION") {
+        const curName = getPlayerName(state, state.current_player_id);
+        title.textContent = state.current_player_id === myPid ? "Sua vez de jogar!" : `Vez de ${curName}`;
+        sub.textContent = (state.current_player_id === myPid && me?.coins >= 10)
+          ? "Você tem 10+ moedas! Toque no alvo e dê um Golpe de Estado."
+          : (state.current_player_id === myPid ? "Escolha sua ação abaixo." : "Aguardando jogada...");
+      } else if (state.phase === "REACTION_WINDOW") {
+        const p = state.pending;
+        const actorName = getPlayerName(state, p.actor);
+        const targetTxt = p.target ? ` em ${getPlayerName(state, p.target)}` : "";
+        title.textContent = `${actorName} → ${ACTION_LABELS[p.type]}${targetTxt}`;
+        const canReact = me && me.alive && myPid !== p.actor;
+        const passed = state.passed.includes(myPid);
+        sub.textContent = canReact ? (passed ? "Você aceitou. Aguardando os demais..." : "Vai aceitar, contestar ou bloquear?") : "Aguardando reação da mesa...";
+
+        if (canReact && !passed) {
+          const bPass = document.createElement("button");
+          bPass.className = "success"; bPass.textContent = "✅ Permitir"; bPass.onclick = doPass;
+          row.appendChild(bPass);
+
+          if (p.type !== "FOREIGN_AID") {
+            const bChal = document.createElement("button");
+            bChal.className = "danger"; bChal.textContent = "⚡ Contestar"; bChal.onclick = doChallenge;
+            row.appendChild(bChal);
+          } else {
+            bPass.classList.add("full");
+          }
+          if (p.type === "FOREIGN_AID") {
+            const bBlk = document.createElement("button");
+            bBlk.className = "info full"; bBlk.textContent = "🛡️ Bloquear com Duque"; bBlk.onclick = () => doBlock("duque");
+            row.appendChild(bBlk);
+          } else if (p.type === "ASSASSINATE" && myPid === p.target) {
+            const bBlk = document.createElement("button");
+            bBlk.className = "info full"; bBlk.textContent = "🛡️ Bloquear com Condessa"; bBlk.onclick = () => doBlock("condessa");
+            row.appendChild(bBlk);
+          } else if (p.type === "STEAL" && myPid === p.target) {
+            ["capitao", "embaixador"].forEach(c => {
+              const bBlk = document.createElement("button");
+              bBlk.className = "info"; bBlk.textContent = `🛡️ Bloq. ${CHAR_NAMES[c]}`; bBlk.onclick = () => doBlock(c);
+              row.appendChild(bBlk);
+            });
+          }
+        }
+      } else if (state.phase === "BLOCK_WINDOW") {
+        const p = state.pending;
+        const targetName = getPlayerName(state, p.target);
+        title.textContent = `${targetName} pode bloquear`;
+        if (myPid === p.target && me?.alive) {
+          sub.textContent = "A contestação falhou! Deseja bloquear?";
+          const bPass = document.createElement("button");
+          bPass.className = "full"; bPass.textContent = "Não bloquear"; bPass.onclick = doPass;
+          row.appendChild(bPass);
+          const blockers = p.type === "ASSASSINATE" ? ["condessa"] : ["capitao", "embaixador"];
+          blockers.forEach(c => {
+            const bBlk = document.createElement("button");
+            bBlk.className = `info ${blockers.length === 1 ? "full" : ""}`;
+            bBlk.textContent = `🛡️ Bloq. ${CHAR_NAMES[c]}`; bBlk.onclick = () => doBlock(c);
+            row.appendChild(bBlk);
+          });
+        } else {
+          sub.textContent = `Aguardando decisão de ${targetName}...`;
+        }
+      } else if (state.phase === "BLOCK_REACTION_WINDOW") {
+        const p = state.pending;
+        const blockerName = getPlayerName(state, p.blocker);
+        title.textContent = `${blockerName} bloqueou com ${CHAR_NAMES[p.block_char]}!`;
+        const canReact = me && me.alive && myPid !== p.blocker;
+        const passed = state.passed.includes(myPid);
+        sub.textContent = canReact ? (passed ? "Você aceitou o bloqueio..." : "Aceitar bloqueio ou contestar?") : "Aguardando reação da mesa...";
+        if (canReact && !passed) {
+          const bPass = document.createElement("button");
+          bPass.className = "success"; bPass.textContent = "✅ Aceitar"; bPass.onclick = doPass;
+          row.appendChild(bPass);
+          const bChal = document.createElement("button");
+          bChal.className = "danger"; bChal.textContent = "⚡ Contestar"; bChal.onclick = doChallenge;
+          row.appendChild(bChal);
+        }
+      } else if (state.phase === "CHOOSE_LOSE_CARD") {
+        const loserName = getPlayerName(state, state.lose_player_id);
+        title.textContent = state.lose_player_id === myPid ? "Você perdeu uma influência!" : `${loserName} está escolhendo carta...`;
+        sub.textContent = state.lose_player_id === myPid ? "Toque em uma das suas cartas abaixo para revelar." : "";
+      } else if (state.phase === "AMBASSADOR_EXCHANGE") {
+        const curName = getPlayerName(state, state.current_player_id);
+        title.textContent = state.current_player_id === myPid ? "Troca do Embaixador" : `${curName} está trocando cartas...`;
+        if (state.current_player_id === myPid && state.exchange_pool.length) {
+          const keepCount = me.cards.filter(c => !c.revealed).length;
+          sub.textContent = `Toque nas ${keepCount} carta(s) que você quer MANTER (${exchangeSelection.length}/${keepCount}):`;
+          const poolRow = document.createElement("div");
+          poolRow.style.cssText = "display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:10px;";
+          state.exchange_pool.forEach((ch, idx) => {
+            const isSel = exchangeSelection.includes(idx);
+            poolRow.appendChild(renderArtCard(ch, false, "pool", `selectable ${isSel ? "selected" : ""}`, () => toggleExchangePick(idx, keepCount)));
+          });
+          const okBtn = document.createElement("button");
+          okBtn.className = "primary full"; okBtn.style.marginTop = "10px";
+          okBtn.disabled = exchangeSelection.length !== keepCount;
+          okBtn.textContent = "Confirmar Troca"; okBtn.onclick = confirmExchange;
+          b.appendChild(title); b.appendChild(sub); b.appendChild(poolRow); b.appendChild(okBtn);
+          return;
+        }
+      } else if (state.phase === "GAME_OVER") {
+        const wName = getPlayerName(state, state.winner_id);
+        title.textContent = `🏆 ${wName} venceu a partida!`;
+        const btn = document.createElement("button");
+        btn.className = "primary full"; btn.textContent = "Jogar Novamente"; btn.onclick = resetLobby;
+        row.appendChild(btn);
+      }
+
+      b.appendChild(title); b.appendChild(sub);
+      if (row.children.length) b.appendChild(row);
+      if (state.remaining_time !== null && state.reaction_seconds > 0) {
+        const pct = Math.max(0, Math.min(100, (state.remaining_time / state.reaction_seconds) * 100));
+        const bar = document.createElement("div");
+        bar.className = "timer-bar";
+        bar.innerHTML = `<div class="timer-fill" style="width:${pct}%"></div>`;
+        b.appendChild(bar);
+      }
+    }
+
+    async function poll() {
+      try { const res = await fetch(`/api/state?pid=${encodeURIComponent(myPid)}`); render(await res.json()); } catch (_) {}
+    }
+
+    loadAssets();
+    poll();
+    setInterval(poll, 450);
+  </script>
+</body>
+</html>
